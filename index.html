@@ -8,64 +8,56 @@
 <meta name="theme-color" content="#1f5e5b">
 <title>Residência Carvalho</title>
 <style>
-:root{
-  --bg:#eef2f0; --card:#ffffff; --ink:#18302e; --muted:#5f7774; --line:#d5dfdc;
-  --accent:#1f5e5b; --accent-ink:#ffffff;
-  --alta:#c0392b; --media:#c98a12; --baixa:#4a8c5f;
-}
-@media (prefers-color-scheme:dark){
-  :root{--bg:#101a19; --card:#182725; --ink:#e6efed; --muted:#93aba7; --line:#2a3d3a;
-    --accent:#5fb3ac; --accent-ink:#0c1a19; --alta:#ef7b6e; --media:#e3b34e; --baixa:#7cc592;}
-}
+:root{--bg:#eef2f0;--card:#fff;--ink:#18302e;--muted:#5f7774;--line:#d5dfdc;--accent:#1f5e5b;--accent-ink:#fff;--alta:#c0392b;--media:#c98a12;--baixa:#4a8c5f}
+@media (prefers-color-scheme:dark){:root{--bg:#101a19;--card:#182725;--ink:#e6efed;--muted:#93aba7;--line:#2a3d3a;--accent:#5fb3ac;--accent-ink:#0c1a19;--alta:#ef7b6e;--media:#e3b34e;--baixa:#7cc592}}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
-body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
-  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
 header{display:flex;align-items:center;gap:10px;margin-bottom:20px}
 header h1{font-size:1.5rem;font-weight:700;letter-spacing:-.01em;flex:1}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .icon-btn{width:40px;height:40px;border-radius:50%;font-size:1.2rem;background:var(--card);border:1px solid var(--line)}
-.spin{animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
-
-/* dashboard */
 .tiles{display:grid;gap:12px}
-.tile{display:flex;align-items:center;gap:16px;width:100%;padding:20px;text-align:left;text-decoration:none;color:inherit;
-  background:var(--card);border:1px solid var(--line);border-radius:16px}
-.tile:active{transform:scale(.99)}
-.tile .ico{font-size:2rem;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--bg)}
-.tile b{display:block;font-size:1.1rem}
-.tile small{color:var(--muted)}
+.tile{display:flex;align-items:center;gap:16px;width:100%;padding:18px;text-align:left;text-decoration:none;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:16px}
+.tile .ico{font-size:1.9rem;width:54px;height:54px;border-radius:14px;display:grid;place-items:center;background:var(--bg)}
+.tile b{display:block;font-size:1.1rem}.tile small{color:var(--muted)}
 .tile.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.tile.main small{color:inherit;opacity:.85}
-.tile.main .ico{background:rgba(255,255,255,.18)}
-
-/* listas */
-.add{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:16px}
-.add .row{display:flex;gap:8px}
-input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%}
-label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1}
+.tile.main small{color:inherit;opacity:.85}.tile.main .ico{background:rgba(255,255,255,.18)}
+.add{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+.row{display:flex;gap:8px;align-items:end}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%}
+label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-width:0}
 .primary{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:11px 16px;font-weight:600}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 14px;font-size:.9rem;white-space:nowrap}
+.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
 .list{display:grid;gap:8px;list-style:none;padding:0}
-.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;
-  border-left:5px solid var(--line)}
-.item.alta{border-left-color:var(--alta)} .item.media{border-left-color:var(--media)} .item.baixa{border-left-color:var(--baixa)}
-.item.sem-prio{border-left-color:var(--line)}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;border-left:5px solid var(--line)}
+.item.alta{border-left-color:var(--alta)}.item.media{border-left-color:var(--media)}.item.baixa{border-left-color:var(--baixa)}
 .check{width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);flex:none;display:grid;place-items:center;font-size:.9rem;color:transparent}
 .done .check{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .done .txt{text-decoration:line-through;color:var(--muted)}
-.txt{flex:1;min-width:0;text-align:left}
-.txt b{font-weight:600;display:block;overflow-wrap:anywhere}
-.txt small{color:var(--muted)}
+.txt{flex:1;min-width:0;text-align:left}.txt b{font-weight:600;display:block;overflow-wrap:anywhere}.txt small{color:var(--muted)}
 .del{color:var(--muted);font-size:1.1rem;padding:6px}
-.empty{text-align:center;color:var(--muted);padding:28px 0}
-.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:.9rem}
+.empty{text-align:center;color:var(--muted);padding:24px 0}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin:12px 0;color:var(--muted);font-size:.9rem}
 .link{color:var(--accent);font-weight:600}
-#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
-  padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
+.stepper{display:flex;align-items:center;gap:2px;flex:none}
+.stepper button{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);font-size:1.2rem;line-height:1}
+.stepper span{min-width:28px;text-align:center;font-weight:700}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;text-transform:capitalize;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:14px}
+.grid .wd{text-align:center;font-size:.75rem;color:var(--muted)}
+.day{aspect-ratio:1;border-radius:10px;background:var(--card);border:1px solid var(--line);position:relative;font-size:.95rem}
+.day.today{border-color:var(--accent);font-weight:700}
+.day.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.day i{position:absolute;bottom:5px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--media)}
+.day.sel i{background:var(--accent-ink)}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
 </style>
 </head>
 <body>
@@ -80,165 +72,240 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1}
 <div id="toast" role="status"></div>
 
 <script>
-/* ====== CONFIGURE AQUI ====== */
+/* ====== CONFIGURAÇÃO ====== */
 const API_URL    = 'https://script.google.com/macros/s/AKfycbzDOd-GXYo3Hp_eUrpCTsC-D5iQPY092MmeqAz6K6tq0wzFP6mZCHOd46ADDW9PEMHg/exec';
 const API_KEY    = '1503';
 const ESCALA_URL = 'https://65cia.github.io/escalapm/';
-/* ============================ */
+/* ========================== */
 
 const $ = s => document.querySelector(s);
 const view = $('#view'), titleEl = $('#title'), backBtn = $('#back'), refreshBtn = $('#refresh');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'};
-const PRIO_ORDER = {alta:0, media:1, baixa:2};
-let current = 'home', cache = {Tarefas:[], Compras:[]};
+const pad2 = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'}, PRIO_ORDER = {alta:0, media:1, baixa:2};
+const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[]};
+const ui = {panel:false, filmes:'ver', filhos:'Todos'};
+const cal = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:iso(new Date())};
+let current = 'home';
 
 async function api(sheet, action, extra = {}) {
-  const res = await fetch(API_URL, {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'}, // evita preflight CORS
-    body: JSON.stringify({key: API_KEY, sheet, action, ...extra})
-  });
+  const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:API_KEY, sheet, action, ...extra})});
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'Erro na API');
   return j.data;
 }
-
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3000);
-}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3000); }
 async function run(fn) { try { await fn(); } catch (e) { toast('Falha: ' + e.message); } }
 
-/* ---------- navegação (usa #hash simples) ---------- */
-function go(name) { location.hash = name === 'home' ? '' : name; }
+/* ---------- helpers de dados ---------- */
+const draw = () => PAGES[current]?.d();
+function create(sheet, data, after) { run(async () => { const r = await api(sheet, 'add', {data}); S[sheet].push(r); draw(); after && after(r); }); }
+function patch(sheet, id, data) {
+  const it = S[sheet].find(x => x.id === id); if (!it) return;
+  Object.assign(it, data); draw();
+  run(async () => { Object.assign(it, await api(sheet, 'update', {id, data})); draw(); });
+}
+function remove(sheet, id) {
+  if (!confirm('Excluir este item?')) return;
+  run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); draw(); });
+}
+function itemHTML({cls = '', done, check, title, sub, extra = '', sheet, id}) {
+  return `<li class="item ${cls} ${done ? 'done' : ''}">
+    <button class="check" onclick="${check}" aria-label="Marcar como ${done ? 'pendente' : 'feito'}">✓</button>
+    <div class="txt"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>${extra}
+    <button class="del" onclick="remove('${sheet}','${id}')" aria-label="Excluir">🗑</button></li>`;
+}
+const tabsHTML = (opts, cur, fn) => `<div class="tabs">${opts.map(([v, l]) => `<button class="chip ${v === cur ? 'on' : ''}" onclick="${fn}('${v}')">${l}</button>`).join('')}</div>`;
+const fmtDate = s => { const [y, m, d] = s.slice(0, 10).split('-'); return `${d}/${m}`; };
+const fmtDT = s => { const [d, t] = s.split('T'); return `${fmtDate(d)} ${t || ''}`.trim(); };
+const enter = (id, fn) => { const el = $(id); if (el) el.onkeydown = e => { if (e.key === 'Enter') fn(); }; };
+
+/* ---------- navegação ---------- */
+const TILES = [
+  ['agenda','🗓️','Agenda','Calendário e compromissos'], ['compras','🛒','Compras','Lista do mercado'],
+  ['tarefas','✅','Tarefas','Afazeres da casa'], ['filmes','🎬','Filmes e séries','Para assistir'], ['filhos','🧒','Filhos','Tudo sobre as crianças']];
+const PAGES = {
+  tarefas:{t:'Tarefas', s:['Tarefas'], d:drawTarefas}, compras:{t:'Compras', s:['Compras','Modelos'], d:drawCompras},
+  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}};
+const go = n => { location.hash = n === 'home' ? '' : n; };
 window.addEventListener('hashchange', render);
 backBtn.onclick = () => go('home');
-refreshBtn.onclick = () => load(current);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && current !== 'home') load(current); });
+refreshBtn.onclick = () => load();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && current !== 'home') load(); });
 
 function render() {
   current = location.hash.slice(1) || 'home';
   backBtn.hidden = refreshBtn.hidden = current === 'home';
   if (current === 'home') { titleEl.textContent = 'Residência Carvalho'; return home(); }
-  if (current === 'tarefas') { titleEl.textContent = 'Tarefas'; drawTarefas(); }
-  else if (current === 'compras') { titleEl.textContent = 'Compras'; drawCompras(); }
-  else return go('home');
-  load(current);
+  if (!PAGES[current]) return go('home');
+  titleEl.textContent = PAGES[current].t; draw(); load();
 }
-
-async function load(page) {
-  const sheet = page === 'tarefas' ? 'Tarefas' : 'Compras';
-  refreshBtn.classList.add('spin');
-  try { cache[sheet] = await api(sheet, 'list'); } catch (e) { toast('Falha: ' + e.message); }
+async function load() {
+  const page = current; refreshBtn.classList.add('spin');
+  try { await Promise.all(PAGES[page].s.map(async s => { S[s] = await api(s, 'list'); })); } catch (e) { toast('Falha: ' + e.message); }
   refreshBtn.classList.remove('spin');
-  if (current === page) page === 'tarefas' ? drawTarefas() : drawCompras();
+  if (current === page) draw();
 }
-
-/* ---------- dashboard ---------- */
 function home() {
-  view.innerHTML = `
-  <div class="tiles">
-    <a class="tile main" href="${esc(ESCALA_URL)}"><span class="ico">🗓️</span><span><b>Escala de serviço</b><small>Abrir o app da escala</small></span></a>
-    <button class="tile" onclick="go('compras')"><span class="ico">🛒</span><span><b>Compras</b><small>Lista do mercado</small></span></button>
-    <button class="tile" onclick="go('tarefas')"><span class="ico">✅</span><span><b>Tarefas</b><small>Afazeres da casa</small></span></button>
-  </div>`;
+  view.innerHTML = `<div class="tiles">
+    <a class="tile main" href="${esc(ESCALA_URL)}"><span class="ico">📋</span><span><b>Escala de serviço</b><small>Abrir o app da escala</small></span></a>
+    ${TILES.map(([k, i, t, s]) => `<button class="tile" onclick="go('${k}')"><span class="ico">${i}</span><span><b>${t}</b><small>${s}</small></span></button>`).join('')}</div>`;
 }
 
-/* ---------- tarefas ---------- */
+/* ---------- TAREFAS ---------- */
 function drawTarefas() {
-  const list = [...cache.Tarefas].sort((a, b) =>
-    (a.status === 'feito') - (b.status === 'feito') ||
-    (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) ||
-    (a.data_limite || '9').localeCompare(b.data_limite || '9'));
+  const list = [...S.Tarefas].sort((a, b) => (a.status === 'feito') - (b.status === 'feito') || (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) || (a.data_limite || '9').localeCompare(b.data_limite || '9'));
   const pend = list.filter(t => t.status !== 'feito').length;
   view.innerHTML = `
-  <div class="add">
-    <input id="t-titulo" placeholder="Nova tarefa" aria-label="Título da tarefa" maxlength="120">
-    <div class="row">
-      <label class="f">Prioridade<select id="t-prio"><option value="alta">Alta</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select></label>
-      <label class="f">Data limite<input id="t-data" type="date"></label>
-    </div>
+  <div class="add"><input id="t-titulo" placeholder="Nova tarefa" aria-label="Título" maxlength="120">
+    <div class="row"><label class="f">Prioridade<select id="t-prio"><option value="alta">Alta</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select></label>
+    <label class="f">Data limite<input id="t-data" type="date"></label></div>
     <label class="f">Lembrete (opcional)<input id="t-lemb" type="datetime-local"></label>
-    <button class="primary" id="t-add">Adicionar tarefa</button>
-  </div>
+    <button class="primary" id="t-add">Adicionar tarefa</button></div>
   <div class="toolbar"><span>${pend} pendente${pend === 1 ? '' : 's'}</span></div>
-  <ul class="list">${list.map(t => `
-    <li class="item ${esc(t.prioridade)} ${t.status === 'feito' ? 'done' : ''}">
-      <button class="check" onclick="toggleTarefa('${esc(t.id)}')" aria-label="Marcar como ${t.status === 'feito' ? 'pendente' : 'feita'}">✓</button>
-      <div class="txt"><b>${esc(t.titulo)}</b>
-        <small>${PRIO[t.prioridade] || ''}${t.data_limite ? ' · até ' + fmtDate(t.data_limite) : ''}${t.lembrete ? ' · 🔔 ' + fmtDT(t.lembrete) : ''}</small></div>
-      <button class="del" onclick="delItem('Tarefas','${esc(t.id)}')" aria-label="Excluir">🗑</button>
-    </li>`).join('') || '<li class="empty">Nenhuma tarefa. Adicione a primeira acima.</li>'}</ul>`;
-  $('#t-add').onclick = addTarefa;
-  $('#t-titulo').onkeydown = e => { if (e.key === 'Enter') addTarefa(); };
+  <ul class="list">${list.map(t => itemHTML({sheet:'Tarefas', id:t.id, cls:t.prioridade, done:t.status === 'feito', check:`toggleTarefa('${t.id}')`, title:t.titulo,
+    sub:`${PRIO[t.prioridade] || ''}${t.data_limite ? ' · até ' + fmtDate(t.data_limite) : ''}${t.lembrete ? ' · 🔔 ' + fmtDT(t.lembrete) : ''}`})).join('') || '<li class="empty">Nenhuma tarefa. Adicione a primeira acima.</li>'}</ul>`;
+  $('#t-add').onclick = addTarefa; enter('#t-titulo', addTarefa);
 }
 function addTarefa() {
-  const titulo = $('#t-titulo').value.trim();
-  if (!titulo) return $('#t-titulo').focus();
-  const data = {titulo, prioridade: $('#t-prio').value, data_limite: $('#t-data').value, lembrete: $('#t-lemb').value, status: 'pendente'};
-  run(async () => {
-    const row = await api('Tarefas', 'add', {data});
-    cache.Tarefas.push(row); drawTarefas();
-    if (data.lembrete) toast('Lembrete criado no Google Agenda');
-  });
+  const titulo = $('#t-titulo').value.trim(); if (!titulo) return $('#t-titulo').focus();
+  const data = {titulo, prioridade:$('#t-prio').value, data_limite:$('#t-data').value, lembrete:$('#t-lemb').value, status:'pendente'};
+  create('Tarefas', data, () => data.lembrete && toast('Lembrete criado no Google Agenda'));
 }
-function toggleTarefa(id) {
-  const t = cache.Tarefas.find(x => x.id === id); if (!t) return;
-  const status = t.status === 'feito' ? 'pendente' : 'feito';
-  t.status = status; drawTarefas();
-  run(async () => { Object.assign(t, await api('Tarefas', 'update', {id, data: {status}})); drawTarefas(); });
-}
+const toggleTarefa = id => patch('Tarefas', id, {status:S.Tarefas.find(x => x.id === id).status === 'feito' ? 'pendente' : 'feito'});
 
-/* ---------- compras ---------- */
+/* ---------- COMPRAS ---------- */
+const qtyOf = i => Math.max(1, parseInt(i.quantidade) || 1);
+const qty = (id, d) => patch('Compras', id, {quantidade:String(Math.max(1, qtyOf(S.Compras.find(x => x.id === id)) + d))});
+const toggleCompra = id => patch('Compras', id, {comprado:S.Compras.find(x => x.id === id).comprado === 'sim' ? 'nao' : 'sim'});
+const parseItens = txt => txt.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [item, q] = l.split(';'); return {item:item.trim(), quantidade:String(Math.max(1, parseInt(q) || 1))}; });
+
 function drawCompras() {
-  const list = [...cache.Compras].sort((a, b) => (a.comprado === 'sim') - (b.comprado === 'sim'));
+  const list = [...S.Compras].sort((a, b) => (a.comprado === 'sim') - (b.comprado === 'sim'));
   const bought = list.filter(i => i.comprado === 'sim').length;
   view.innerHTML = `
-  <div class="add">
-    <div class="row"><input id="c-item" placeholder="Item (ex.: arroz)" aria-label="Item" maxlength="80">
-      <input id="c-qtd" placeholder="Qtd." aria-label="Quantidade" style="max-width:90px" maxlength="20"></div>
-    <button class="primary" id="c-add">Adicionar à lista</button>
-  </div>
-  <div class="toolbar"><span>${list.length - bought} para comprar</span>
-    ${bought ? `<button class="link" id="c-clear">Limpar comprados (${bought})</button>` : ''}</div>
-  <ul class="list">${list.map(i => `
-    <li class="item sem-prio ${i.comprado === 'sim' ? 'done' : ''}">
-      <button class="check" onclick="toggleCompra('${esc(i.id)}')" aria-label="Marcar como ${i.comprado === 'sim' ? 'não comprado' : 'comprado'}">✓</button>
-      <div class="txt"><b>${esc(i.item)}</b>${i.quantidade ? `<small>${esc(i.quantidade)}</small>` : ''}</div>
-      <button class="del" onclick="delItem('Compras','${esc(i.id)}')" aria-label="Excluir">🗑</button>
-    </li>`).join('') || '<li class="empty">Lista vazia. Adicione o que falta em casa.</li>'}</ul>`;
-  $('#c-add').onclick = addCompra;
-  $('#c-item').onkeydown = e => { if (e.key === 'Enter') addCompra(); };
+  <div class="add"><div class="row"><input id="c-item" placeholder="Item (ex.: arroz)" aria-label="Item" maxlength="80">
+    <input id="c-qtd" type="number" min="1" value="1" inputmode="numeric" aria-label="Quantidade" style="max-width:80px"></div>
+    <button class="primary" id="c-add">Adicionar à lista</button></div>
+  <div class="tabs"><button class="chip ${ui.panel ? 'on' : ''}" onclick="ui.panel=!ui.panel;drawCompras()">📋 Listas prontas</button>
+    <button class="chip" onclick="saveModelo()">💾 Salvar lista atual</button></div>
+  ${ui.panel ? modelosHTML() : ''}
+  <div class="toolbar"><span>${list.length - bought} para comprar</span>${bought ? `<button class="link" id="c-clear">Limpar comprados (${bought})</button>` : ''}</div>
+  <ul class="list">${list.map(i => itemHTML({sheet:'Compras', id:i.id, done:i.comprado === 'sim', check:`toggleCompra('${i.id}')`, title:i.item,
+    extra:`<div class="stepper"><button onclick="qty('${i.id}',-1)" aria-label="Diminuir">−</button><span>${qtyOf(i)}</span><button onclick="qty('${i.id}',1)" aria-label="Aumentar">+</button></div>`})).join('') || '<li class="empty">Lista vazia. Adicione o que falta em casa.</li>'}</ul>`;
+  $('#c-add').onclick = addCompra; enter('#c-item', addCompra);
   const clr = $('#c-clear');
-  if (clr) clr.onclick = () => run(async () => { await api('Compras', 'clear_bought'); cache.Compras = cache.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); });
+  if (clr) clr.onclick = () => run(async () => { await api('Compras', 'clear_bought'); S.Compras = S.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); });
 }
 function addCompra() {
-  const item = $('#c-item').value.trim();
-  if (!item) return $('#c-item').focus();
-  run(async () => {
-    const row = await api('Compras', 'add', {data: {item, quantidade: $('#c-qtd').value.trim()}});
-    cache.Compras.push(row); drawCompras(); $('#c-item').focus();
-  });
+  const item = $('#c-item').value.trim(); if (!item) return $('#c-item').focus();
+  create('Compras', {item, quantidade:String(Math.max(1, parseInt($('#c-qtd').value) || 1))}, () => $('#c-item')?.focus());
 }
-function toggleCompra(id) {
-  const i = cache.Compras.find(x => x.id === id); if (!i) return;
-  const comprado = i.comprado === 'sim' ? 'nao' : 'sim';
-  i.comprado = comprado; drawCompras();
-  run(() => api('Compras', 'update', {id, data: {comprado}}));
+function modelosHTML() {
+  return `<div class="add"><b>Listas prontas</b>
+  ${S.Modelos.map(m => `<div class="item"><div class="txt"><b>${esc(m.nome)}</b><small>${parseItens(m.itens).length} itens</small></div>
+    <button class="chip" onclick="useModelo('${m.id}')">Adicionar</button><button class="del" onclick="remove('Modelos','${m.id}')" aria-label="Excluir">🗑</button></div>`).join('') || '<div class="empty">Nenhuma lista pronta ainda.</div>'}
+  <b>Nova lista pronta</b><input id="m-nome" placeholder="Nome (ex.: Compra do mês)" maxlength="60">
+  <textarea id="m-itens" rows="5" placeholder="Um item por linha. Quantidade após ponto e vírgula:&#10;arroz;2&#10;leite;6"></textarea>
+  <button class="primary" onclick="addModelo()">Criar lista pronta</button></div>`;
+}
+function addModelo() {
+  const nome = $('#m-nome').value.trim(), itens = parseItens($('#m-itens').value);
+  if (!nome || !itens.length) return toast('Informe o nome e ao menos um item');
+  create('Modelos', {nome, itens:itens.map(i => `${i.item};${i.quantidade}`).join('\n')});
+}
+function saveModelo() {
+  const itens = S.Compras.filter(i => i.comprado !== 'sim'); if (!itens.length) return toast('A lista está vazia');
+  const nome = prompt('Nome da lista pronta:'); if (!nome) return;
+  create('Modelos', {nome:nome.trim(), itens:itens.map(i => `${i.item};${qtyOf(i)}`).join('\n')}, () => toast('Lista pronta salva'));
+}
+function useModelo(id) {
+  const m = S.Modelos.find(x => x.id === id); if (!m) return;
+  run(async () => { const rows = await api('Compras', 'add_many', {data:parseItens(m.itens)}); S.Compras.push(...rows); ui.panel = false; drawCompras(); toast(`${rows.length} itens adicionados`); });
 }
 
-/* ---------- comum ---------- */
-function delItem(sheet, id) {
-  if (!confirm('Excluir este item?')) return;
-  run(async () => {
-    await api(sheet, 'delete', {id});
-    cache[sheet] = cache[sheet].filter(x => x.id !== id);
-    sheet === 'Tarefas' ? drawTarefas() : drawCompras();
-  });
+/* ---------- AGENDA ---------- */
+function calNav(d) { cal.m += d; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } drawAgenda(); }
+function selDay(k) { cal.sel = k; drawAgenda(); }
+function drawAgenda() {
+  const pad = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
+  const has = new Set(S.Agenda.map(e => e.data)), today = iso(new Date());
+  let cells = ['D','S','T','Q','Q','S','S'].map(w => `<span class="wd">${w}</span>`).join('') + '<span></span>'.repeat(pad);
+  for (let d = 1; d <= days; d++) { const k = `${cal.y}-${pad2(cal.m + 1)}-${pad2(d)}`;
+    cells += `<button class="day ${k === today ? 'today' : ''} ${k === cal.sel ? 'sel' : ''}" onclick="selDay('${k}')" aria-label="${d}">${d}${has.has(k) ? '<i></i>' : ''}</button>`; }
+  const evs = S.Agenda.filter(e => e.data === cal.sel).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+  const label = new Date(cal.sel + 'T00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
+  view.innerHTML = `
+  <div class="cal-head"><button class="icon-btn" onclick="calNav(-1)" aria-label="Mês anterior">‹</button>
+    <span>${new Date(cal.y, cal.m, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}</span>
+    <button class="icon-btn" onclick="calNav(1)" aria-label="Próximo mês">›</button></div>
+  <div class="grid">${cells}</div>
+  <div class="toolbar"><b style="text-transform:capitalize;color:var(--ink)">${label}</b></div>
+  <ul class="list" style="margin-bottom:14px">${evs.map(e => `<li class="item"><div class="txt"><b>${esc(e.titulo)}</b>
+    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.aviso !== '' && e.hora ? ' · 🔔 ' + avisoTxt(e.aviso) : ''}</small></div>
+    <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>
+  <div class="add"><input id="a-titulo" placeholder="Novo compromisso" aria-label="Compromisso" maxlength="120">
+    <div class="row"><label class="f">Hora (opcional)<input id="a-hora" type="time"></label>
+    <label class="f">Lembrete<select id="a-aviso" disabled><option value="">Sem aviso</option><option value="0">Na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label></div>
+    <button class="primary" id="a-add">Adicionar neste dia</button></div>`;
+  $('#a-hora').onchange = () => { $('#a-aviso').disabled = !$('#a-hora').value; };
+  $('#a-add').onclick = addEvento; enter('#a-titulo', addEvento);
 }
-function fmtDate(s) { const [y, m, d] = s.slice(0, 10).split('-'); return `${d}/${m}`; }
-function fmtDT(s) { const [d, t] = s.split('T'); return `${fmtDate(d)} ${t || ''}`.trim(); }
+const avisoTxt = a => ({'0':'na hora', '30':'30 min antes', '60':'1 h antes', '1440':'1 dia antes'}[a] || '');
+function addEvento() {
+  const titulo = $('#a-titulo').value.trim(); if (!titulo) return $('#a-titulo').focus();
+  const hora = $('#a-hora').value;
+  create('Agenda', {titulo, data:cal.sel, hora, aviso:hora ? $('#a-aviso').value : ''}, () => toast('Salvo no Google Agenda'));
+}
+
+/* ---------- FILMES E SÉRIES ---------- */
+const setFilmes = v => { ui.filmes = v; drawFilmes(); };
+function drawFilmes() {
+  const vistos = ui.filmes === 'visto';
+  const list = S.Filmes.filter(f => (f.assistido === 'sim') === vistos).sort((a, b) => a.nome.localeCompare(b.nome));
+  view.innerHTML = `
+  <div class="add"><input id="f-nome" placeholder="Nome do filme ou série" aria-label="Nome" maxlength="100">
+    <div class="row"><label class="f">Tipo<select id="f-tipo"><option>Filme</option><option>Série</option></select></label>
+    <label class="f">Gênero<input id="f-gen" placeholder="Ex.: Comédia" maxlength="40"></label></div>
+    <div class="row"><label class="f">Ano<input id="f-ano" type="number" inputmode="numeric" min="1900" max="2100" placeholder="2024"></label>
+    <label class="f">Nota IMDb<input id="f-nota" type="number" inputmode="decimal" step="0.1" min="0" max="10" placeholder="7.5"></label>
+    <label class="f" id="f-temp-w" hidden>Temporadas<input id="f-temp" type="number" inputmode="numeric" min="1" placeholder="3"></label></div>
+    <button class="primary" id="f-add">Adicionar</button></div>
+  ${tabsHTML([['ver', 'Para assistir'], ['visto', 'Assistidos']], ui.filmes, 'setFilmes')}
+  <ul class="list">${list.map(f => itemHTML({sheet:'Filmes', id:f.id, done:vistos, check:`patch('Filmes','${f.id}',{assistido:'${vistos ? 'nao' : 'sim'}'})`, title:f.nome,
+    sub:[f.tipo, f.genero, f.ano, f.nota ? '⭐ ' + f.nota : '', f.tipo === 'Série' && f.temporadas ? f.temporadas + (f.temporadas == 1 ? ' temporada' : ' temporadas') : ''].filter(Boolean).map(esc).join(' · ')})).join('')
+    || `<li class="empty">${vistos ? 'Nada assistido ainda.' : 'Nada na fila. Adicione um título acima.'}</li>`}</ul>`;
+  $('#f-tipo').onchange = () => { $('#f-temp-w').hidden = $('#f-tipo').value !== 'Série'; };
+  $('#f-add').onclick = addFilme; enter('#f-nome', addFilme);
+}
+function addFilme() {
+  const nome = $('#f-nome').value.trim(); if (!nome) return $('#f-nome').focus();
+  const tipo = $('#f-tipo').value;
+  create('Filmes', {nome, tipo, genero:$('#f-gen').value.trim(), ano:$('#f-ano').value, nota:$('#f-nota').value, temporadas:tipo === 'Série' ? $('#f-temp').value : ''});
+}
+
+/* ---------- FILHOS ---------- */
+const CATS = ['Importante', 'Compromisso', 'Programação', 'Compras'];
+const setFilhos = v => { ui.filhos = v; drawFilhos(); };
+function drawFilhos() {
+  const list = S.Filhos.filter(x => ui.filhos === 'Todos' || x.categoria === ui.filhos)
+    .sort((a, b) => (a.feito === 'sim') - (b.feito === 'sim') || (a.data || '9').localeCompare(b.data || '9'));
+  view.innerHTML = `
+  <div class="add"><div class="row"><label class="f">Categoria<select id="k-cat">${CATS.map(c => `<option ${c === (ui.filhos === 'Todos' ? 'Importante' : ui.filhos) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <label class="f">Data (opcional)<input id="k-data" type="date"></label></div>
+    <input id="k-titulo" placeholder="Título (ex.: Reunião da escola)" aria-label="Título" maxlength="120">
+    <input id="k-det" placeholder="Detalhes (opcional)" aria-label="Detalhes" maxlength="300">
+    <button class="primary" id="k-add">Adicionar</button></div>
+  ${tabsHTML([['Todos', 'Todos'], ...CATS.map(c => [c, c])], ui.filhos, 'setFilhos')}
+  <ul class="list">${list.map(x => itemHTML({sheet:'Filhos', id:x.id, done:x.feito === 'sim', check:`patch('Filhos','${x.id}',{feito:'${x.feito === 'sim' ? 'nao' : 'sim'}'})`, title:x.titulo,
+    sub:[esc(x.categoria), x.data ? fmtDate(x.data) : '', x.detalhe ? esc(x.detalhe) : ''].filter(Boolean).join(' · ')})).join('') || '<li class="empty">Nada por aqui. Adicione acima.</li>'}</ul>`;
+  $('#k-add').onclick = addFilho; enter('#k-titulo', addFilho);
+}
+function addFilho() {
+  const titulo = $('#k-titulo').value.trim(); if (!titulo) return $('#k-titulo').focus();
+  create('Filhos', {categoria:$('#k-cat').value, titulo, detalhe:$('#k-det').value.trim(), data:$('#k-data').value, feito:'nao'});
+}
 
 render();
 </script>
