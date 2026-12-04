@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Carvalho">
+<meta name="theme-color" content="#1f5e5b">
+<title>Residência Carvalho</title>
+<style>
+:root{
+  --bg:#eef2f0; --card:#ffffff; --ink:#18302e; --muted:#5f7774; --line:#d5dfdc;
+  --accent:#1f5e5b; --accent-ink:#ffffff;
+  --alta:#c0392b; --media:#c98a12; --baixa:#4a8c5f;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#101a19; --card:#182725; --ink:#e6efed; --muted:#93aba7; --line:#2a3d3a;
+    --accent:#5fb3ac; --accent-ink:#0c1a19; --alta:#ef7b6e; --media:#e3b34e; --baixa:#7cc592;}
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+header h1{font-size:1.5rem;font-weight:700;letter-spacing:-.01em;flex:1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.icon-btn{width:40px;height:40px;border-radius:50%;font-size:1.2rem;background:var(--card);border:1px solid var(--line)}
+.spin{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+
+/* dashboard */
+.tiles{display:grid;gap:12px}
+.tile{display:flex;align-items:center;gap:16px;width:100%;padding:20px;text-align:left;text-decoration:none;color:inherit;
+  background:var(--card);border:1px solid var(--line);border-radius:16px}
+.tile:active{transform:scale(.99)}
+.tile .ico{font-size:2rem;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:var(--bg)}
+.tile b{display:block;font-size:1.1rem}
+.tile small{color:var(--muted)}
+.tile.main{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tile.main small{color:inherit;opacity:.85}
+.tile.main .ico{background:rgba(255,255,255,.18)}
+
+/* listas */
+.add{display:grid;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:16px}
+.add .row{display:flex;gap:8px}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0;width:100%}
+label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1}
+.primary{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:11px 16px;font-weight:600}
+.list{display:grid;gap:8px;list-style:none;padding:0}
+.item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;
+  border-left:5px solid var(--line)}
+.item.alta{border-left-color:var(--alta)} .item.media{border-left-color:var(--media)} .item.baixa{border-left-color:var(--baixa)}
+.item.sem-prio{border-left-color:var(--line)}
+.check{width:28px;height:28px;border-radius:50%;border:2px solid var(--muted);flex:none;display:grid;place-items:center;font-size:.9rem;color:transparent}
+.done .check{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.done .txt{text-decoration:line-through;color:var(--muted)}
+.txt{flex:1;min-width:0;text-align:left}
+.txt b{font-weight:600;display:block;overflow-wrap:anywhere}
+.txt small{color:var(--muted)}
+.del{color:var(--muted);font-size:1.1rem;padding:6px}
+.empty{text-align:center;color:var(--muted);padding:28px 0}
+.toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:.9rem}
+.link{color:var(--accent);font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <button class="icon-btn" id="back" aria-label="Voltar" hidden>←</button>
+    <h1 id="title">Residência Carvalho</h1>
+    <button class="icon-btn" id="refresh" aria-label="Atualizar" hidden>⟳</button>
+  </header>
+  <div id="view"></div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+/* ====== CONFIGURE AQUI ====== */
+const API_URL    = 'https://script.google.com/macros/s/AKfycbzDOd-GXYo3Hp_eUrpCTsC-D5iQPY092MmeqAz6K6tq0wzFP6mZCHOd46ADDW9PEMHg/exec';
+const API_KEY    = '1503';
+const ESCALA_URL = 'https://65cia.github.io/escalapm/';
+/* ============================ */
+
+const $ = s => document.querySelector(s);
+const view = $('#view'), titleEl = $('#title'), backBtn = $('#back'), refreshBtn = $('#refresh');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'};
+const PRIO_ORDER = {alta:0, media:1, baixa:2};
+let current = 'home', cache = {Tarefas:[], Compras:[]};
+
+async function api(sheet, action, extra = {}) {
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    headers: {'Content-Type': 'text/plain;charset=utf-8'}, // evita preflight CORS
+    body: JSON.stringify({key: API_KEY, sheet, action, ...extra})
+  });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'Erro na API');
+  return j.data;
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3000);
+}
+async function run(fn) { try { await fn(); } catch (e) { toast('Falha: ' + e.message); } }
+
+/* ---------- navegação (usa #hash simples) ---------- */
+function go(name) { location.hash = name === 'home' ? '' : name; }
+window.addEventListener('hashchange', render);
+backBtn.onclick = () => go('home');
+refreshBtn.onclick = () => load(current);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && current !== 'home') load(current); });
+
+function render() {
+  current = location.hash.slice(1) || 'home';
+  backBtn.hidden = refreshBtn.hidden = current === 'home';
+  if (current === 'home') { titleEl.textContent = 'Residência Carvalho'; return home(); }
+  if (current === 'tarefas') { titleEl.textContent = 'Tarefas'; drawTarefas(); }
+  else if (current === 'compras') { titleEl.textContent = 'Compras'; drawCompras(); }
+  else return go('home');
+  load(current);
+}
+
+async function load(page) {
+  const sheet = page === 'tarefas' ? 'Tarefas' : 'Compras';
+  refreshBtn.classList.add('spin');
+  try { cache[sheet] = await api(sheet, 'list'); } catch (e) { toast('Falha: ' + e.message); }
+  refreshBtn.classList.remove('spin');
+  if (current === page) page === 'tarefas' ? drawTarefas() : drawCompras();
+}
+
+/* ---------- dashboard ---------- */
+function home() {
+  view.innerHTML = `
+  <div class="tiles">
+    <a class="tile main" href="${esc(ESCALA_URL)}"><span class="ico">🗓️</span><span><b>Escala de serviço</b><small>Abrir o app da escala</small></span></a>
+    <button class="tile" onclick="go('compras')"><span class="ico">🛒</span><span><b>Compras</b><small>Lista do mercado</small></span></button>
+    <button class="tile" onclick="go('tarefas')"><span class="ico">✅</span><span><b>Tarefas</b><small>Afazeres da casa</small></span></button>
+  </div>`;
+}
+
+/* ---------- tarefas ---------- */
+function drawTarefas() {
+  const list = [...cache.Tarefas].sort((a, b) =>
+    (a.status === 'feito') - (b.status === 'feito') ||
+    (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) ||
+    (a.data_limite || '9').localeCompare(b.data_limite || '9'));
+  const pend = list.filter(t => t.status !== 'feito').length;
+  view.innerHTML = `
+  <div class="add">
+    <input id="t-titulo" placeholder="Nova tarefa" aria-label="Título da tarefa" maxlength="120">
+    <div class="row">
+      <label class="f">Prioridade<select id="t-prio"><option value="alta">Alta</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select></label>
+      <label class="f">Data limite<input id="t-data" type="date"></label>
+    </div>
+    <label class="f">Lembrete (opcional)<input id="t-lemb" type="datetime-local"></label>
+    <button class="primary" id="t-add">Adicionar tarefa</button>
+  </div>
+  <div class="toolbar"><span>${pend} pendente${pend === 1 ? '' : 's'}</span></div>
+  <ul class="list">${list.map(t => `
+    <li class="item ${esc(t.prioridade)} ${t.status === 'feito' ? 'done' : ''}">
+      <button class="check" onclick="toggleTarefa('${esc(t.id)}')" aria-label="Marcar como ${t.status === 'feito' ? 'pendente' : 'feita'}">✓</button>
+      <div class="txt"><b>${esc(t.titulo)}</b>
+        <small>${PRIO[t.prioridade] || ''}${t.data_limite ? ' · até ' + fmtDate(t.data_limite) : ''}${t.lembrete ? ' · 🔔 ' + fmtDT(t.lembrete) : ''}</small></div>
+      <button class="del" onclick="delItem('Tarefas','${esc(t.id)}')" aria-label="Excluir">🗑</button>
+    </li>`).join('') || '<li class="empty">Nenhuma tarefa. Adicione a primeira acima.</li>'}</ul>`;
+  $('#t-add').onclick = addTarefa;
+  $('#t-titulo').onkeydown = e => { if (e.key === 'Enter') addTarefa(); };
+}
+function addTarefa() {
+  const titulo = $('#t-titulo').value.trim();
+  if (!titulo) return $('#t-titulo').focus();
+  const data = {titulo, prioridade: $('#t-prio').value, data_limite: $('#t-data').value, lembrete: $('#t-lemb').value, status: 'pendente'};
+  run(async () => {
+    const row = await api('Tarefas', 'add', {data});
+    cache.Tarefas.push(row); drawTarefas();
+    if (data.lembrete) toast('Lembrete criado no Google Agenda');
+  });
+}
+function toggleTarefa(id) {
+  const t = cache.Tarefas.find(x => x.id === id); if (!t) return;
+  const status = t.status === 'feito' ? 'pendente' : 'feito';
+  t.status = status; drawTarefas();
+  run(async () => { Object.assign(t, await api('Tarefas', 'update', {id, data: {status}})); drawTarefas(); });
+}
+
+/* ---------- compras ---------- */
+function drawCompras() {
+  const list = [...cache.Compras].sort((a, b) => (a.comprado === 'sim') - (b.comprado === 'sim'));
+  const bought = list.filter(i => i.comprado === 'sim').length;
+  view.innerHTML = `
+  <div class="add">
+    <div class="row"><input id="c-item" placeholder="Item (ex.: arroz)" aria-label="Item" maxlength="80">
+      <input id="c-qtd" placeholder="Qtd." aria-label="Quantidade" style="max-width:90px" maxlength="20"></div>
+    <button class="primary" id="c-add">Adicionar à lista</button>
+  </div>
+  <div class="toolbar"><span>${list.length - bought} para comprar</span>
+    ${bought ? `<button class="link" id="c-clear">Limpar comprados (${bought})</button>` : ''}</div>
+  <ul class="list">${list.map(i => `
+    <li class="item sem-prio ${i.comprado === 'sim' ? 'done' : ''}">
+      <button class="check" onclick="toggleCompra('${esc(i.id)}')" aria-label="Marcar como ${i.comprado === 'sim' ? 'não comprado' : 'comprado'}">✓</button>
+      <div class="txt"><b>${esc(i.item)}</b>${i.quantidade ? `<small>${esc(i.quantidade)}</small>` : ''}</div>
+      <button class="del" onclick="delItem('Compras','${esc(i.id)}')" aria-label="Excluir">🗑</button>
+    </li>`).join('') || '<li class="empty">Lista vazia. Adicione o que falta em casa.</li>'}</ul>`;
+  $('#c-add').onclick = addCompra;
+  $('#c-item').onkeydown = e => { if (e.key === 'Enter') addCompra(); };
+  const clr = $('#c-clear');
+  if (clr) clr.onclick = () => run(async () => { await api('Compras', 'clear_bought'); cache.Compras = cache.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); });
+}
+function addCompra() {
+  const item = $('#c-item').value.trim();
+  if (!item) return $('#c-item').focus();
+  run(async () => {
+    const row = await api('Compras', 'add', {data: {item, quantidade: $('#c-qtd').value.trim()}});
+    cache.Compras.push(row); drawCompras(); $('#c-item').focus();
+  });
+}
+function toggleCompra(id) {
+  const i = cache.Compras.find(x => x.id === id); if (!i) return;
+  const comprado = i.comprado === 'sim' ? 'nao' : 'sim';
+  i.comprado = comprado; drawCompras();
+  run(() => api('Compras', 'update', {id, data: {comprado}}));
+}
+
+/* ---------- comum ---------- */
+function delItem(sheet, id) {
+  if (!confirm('Excluir este item?')) return;
+  run(async () => {
+    await api(sheet, 'delete', {id});
+    cache[sheet] = cache[sheet].filter(x => x.id !== id);
+    sheet === 'Tarefas' ? drawTarefas() : drawCompras();
+  });
+}
+function fmtDate(s) { const [y, m, d] = s.slice(0, 10).split('-'); return `${d}/${m}`; }
+function fmtDT(s) { const [d, t] = s.split('T'); return `${fmtDate(d)} ${t || ''}`.trim(); }
+
+render();
+</script>
+</body>
+</html>
