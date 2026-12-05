@@ -22,7 +22,6 @@ main{max-width:560px;margin:0 auto;padding:16px 16px 40px}
 .bar h1{font-size:1.35rem;font-weight:800;letter-spacing:-.01em;flex:1;color:#fff}
 .bar .icon-btn{background:rgba(255,255,255,.16);border:0;color:#fff}
 #logo{height:54px;width:auto;margin:0 auto;display:block}
-.banner{display:block;width:100%;max-width:560px;height:auto;margin:0 auto}
 .foot{display:block;width:calc(100% + 32px);margin:18px -16px -40px}
 .icon-btn{width:40px;height:40px;border-radius:50%;font-size:1.2rem;background:var(--card);border:1px solid var(--line)}
 .spin{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
@@ -65,6 +64,19 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
 .day.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .day i{position:absolute;bottom:5px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--media)}
 .day.sel i{background:var(--accent-ink)}
+/* modal, botão + e filmes */
+.modal{position:fixed;inset:0;background:rgba(15,25,60,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.sheet{background:var(--card);width:100%;max-width:560px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;display:grid;gap:8px}
+.sheet h2{font-size:1.1rem;color:var(--accent);text-transform:capitalize}
+.fab{position:fixed;right:20px;bottom:calc(24px + env(safe-area-inset-bottom));width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:2rem;line-height:1;box-shadow:0 6px 16px rgba(0,0,0,.28);z-index:20}
+.film{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--accent);border-radius:12px;padding:10px}
+.film.done{opacity:.7}
+.thumb{width:64px;height:96px;border-radius:8px;object-fit:cover;background:var(--bg);flex:none;display:grid;place-items:center;font-size:1.6rem}
+.film .txt small{display:block}
+.film .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.film .acts a,.film .acts button{font-size:.85rem;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:inherit;text-decoration:none;background:var(--bg)}
+.day{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.hint{font-size:.8rem;color:var(--muted);text-align:center;margin:-6px 0 10px}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
 </style>
 </head>
@@ -75,9 +87,9 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
   <h1 id="title" hidden></h1>
   <button class="icon-btn" id="refresh" aria-label="Atualizar" hidden>⟳</button>
 </div></header>
-<img id="banner" class="banner" src="Img/banner.webp" alt="Organização e praticidade no seu dia a dia" hidden>
 <main><div id="view"></div><img id="foot" class="foot" src="Img/rodape.png" alt="" hidden></main>
 <div id="toast" role="status"></div>
+<div id="modal"></div>
 
 <script>
 /* ====== CONFIGURAÇÃO ====== */
@@ -93,7 +105,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'}, PRIO_ORDER = {alta:0, media:1, baixa:2};
 const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[]};
-const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', filhos:'Todos'};
+const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos'};
 const cal = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:iso(new Date())};
 let current = 'home';
 
@@ -107,7 +119,11 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.displa
 async function run(fn) { try { await fn(); } catch (e) { toast('Falha: ' + e.message); } }
 
 /* ---------- helpers de dados ---------- */
-const draw = () => PAGES[current]?.d();
+let dirty = false;
+const draw = () => { dirty = false; PAGES[current]?.d(); };
+const modalEl = $('#modal');
+function openModal(html) { modalEl.innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`; }
+function closeModal() { modalEl.innerHTML = ''; }
 function create(sheet, data, after) { run(async () => { const r = await api(sheet, 'add', {data:{...data, origem:'web'}}); S[sheet].push(r); draw(); after && after(r); }); }
 function patch(sheet, id, data) {
   const it = S[sheet].find(x => x.id === id); if (!it) return;
@@ -142,24 +158,30 @@ const PAGES = {
 const go = n => { location.hash = n === 'home' ? '' : n; };
 window.addEventListener('hashchange', render);
 backBtn.onclick = () => go('home');
-refreshBtn.onclick = () => load();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && current !== 'home') load(); });
+refreshBtn.onclick = () => load(false);
+view.addEventListener('input', () => { dirty = true; });
+view.addEventListener('change', () => { dirty = true; });
+const busy = () => dirty || !!modalEl.firstChild; // não atualiza enquanto você digita
+function autoRefresh() { if (!document.hidden && current !== 'home' && !busy()) load(true); }
+document.addEventListener('visibilitychange', autoRefresh);
+window.addEventListener('focus', autoRefresh);
+setInterval(autoRefresh, 60000);
 
 function render() {
   current = location.hash.slice(1) || 'home'; paint(COLOR[current] || '#4f46e5');
   const isHome = current === 'home';
   backBtn.hidden = refreshBtn.hidden = titleEl.hidden = isHome;
-  $('#logo').hidden = !isHome; $('#banner').hidden = $('#foot').hidden = !isHome;
+  $('#logo').hidden = !isHome; $('#foot').hidden = !isHome;
   window.scrollTo(0, 0);
   if (isHome) return home();
   if (!PAGES[current]) return go('home');
   titleEl.textContent = PAGES[current].t; draw(); load();
 }
-async function load() {
+async function load(auto) {
   const page = current; refreshBtn.classList.add('spin');
-  try { await Promise.all(PAGES[page].s.map(async s => { S[s] = await api(s, 'list'); })); } catch (e) { toast('Falha: ' + e.message); }
+  try { await Promise.all(PAGES[page].s.map(async s => { S[s] = await api(s, 'list'); })); } catch (e) { if (!auto) toast('Falha: ' + e.message); }
   refreshBtn.classList.remove('spin');
-  if (current === page) draw();
+  if (current === page && !(auto && busy())) draw();
 }
 function home() {
   view.innerHTML = `<div class="tiles">${TILES.map(([k, img, t, sub, c, tint]) => {
@@ -247,38 +269,53 @@ function useModelo(id) {
 /* ---------- AGENDA ---------- */
 function calNav(d) { cal.m += d; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } drawAgenda(); }
 function selDay(k) { cal.sel = k; drawAgenda(); }
+const avisoTxt = a => ({'0':'na hora', '30':'30 min antes', '60':'1 h antes', '1440':'1 dia antes'}[a] || '');
+const dayLabel = k => new Date(k + 'T00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
 function drawAgenda() {
   const pad = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
   const has = new Set(S.Agenda.map(e => e.data)), today = iso(new Date());
   let cells = ['D','S','T','Q','Q','S','S'].map(w => `<span class="wd">${w}</span>`).join('') + '<span></span>'.repeat(pad);
   for (let d = 1; d <= days; d++) { const k = `${cal.y}-${pad2(cal.m + 1)}-${pad2(d)}`;
-    cells += `<button class="day ${k === today ? 'today' : ''} ${k === cal.sel ? 'sel' : ''}" onclick="selDay('${k}')" aria-label="${d}">${d}${has.has(k) ? '<i></i>' : ''}</button>`; }
+    cells += `<button class="day ${k === today ? 'today' : ''} ${k === cal.sel ? 'sel' : ''}" data-k="${k}" aria-label="${d}">${d}${has.has(k) ? '<i></i>' : ''}</button>`; }
   const evs = S.Agenda.filter(e => e.data === cal.sel).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
-  const label = new Date(cal.sel + 'T00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
   view.innerHTML = `
   <div class="cal-head"><button class="icon-btn" onclick="calNav(-1)" aria-label="Mês anterior">‹</button>
     <span>${new Date(cal.y, cal.m, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}</span>
     <button class="icon-btn" onclick="calNav(1)" aria-label="Próximo mês">›</button></div>
   <div class="grid">${cells}</div>
-  <div class="toolbar"><b style="text-transform:capitalize;color:var(--ink)">${label}</b></div>
-  <ul class="list" style="margin-bottom:14px">${evs.map(e => `<li class="item"><div class="txt"><b>${esc(e.titulo)}</b>
+  <p class="hint">Segure um dia para adicionar um compromisso</p>
+  <div class="toolbar"><b style="text-transform:capitalize;color:var(--ink)">${dayLabel(cal.sel)}</b></div>
+  <ul class="list">${evs.map(e => `<li class="item"><div class="txt"><b>${esc(e.titulo)}</b>
     <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.aviso !== '' && e.hora ? ' · ' + (e.alarme === 'sim' ? '⏰ ' : '🔔 ') + avisoTxt(e.aviso) : ''}</small></div>
-    <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>
-  <div class="add"><input id="a-titulo" placeholder="Novo compromisso" aria-label="Compromisso" maxlength="120">
+    <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>`;
+  view.querySelectorAll('.day').forEach(btn => {
+    const k = btn.dataset.k; let timer = null, fired = false;
+    btn.addEventListener('pointerdown', () => { fired = false; timer = setTimeout(() => { fired = true; navigator.vibrate?.(30); novoEvento(k); }, 500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, () => clearTimeout(timer)));
+    btn.addEventListener('click', () => { if (fired) { fired = false; return; } selDay(k); });
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+  });
+}
+function novoEvento(k) {
+  cal.sel = k;
+  openModal(`<h2>Novo compromisso · ${dayLabel(k)}</h2>
+    <input id="a-titulo" placeholder="Compromisso" aria-label="Compromisso" maxlength="120">
     <div class="row"><label class="f">Hora (opcional)<input id="a-hora" type="time"></label>
     <label class="f">Lembrete<select id="a-aviso" disabled><option value="">Sem aviso</option><option value="0">Na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label></div>
     <label class="f">Tipo de aviso<select id="a-tipo" disabled><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
-    <button class="primary" id="a-add">Adicionar neste dia</button></div>`;
+    <button class="primary" id="a-add">Adicionar</button><button class="chip" onclick="closeModal()">Cancelar</button>`);
   const updA = () => { const h = $('#a-hora').value; $('#a-aviso').disabled = !h; $('#a-tipo').disabled = !h || $('#a-aviso').value === ''; };
   $('#a-hora').onchange = updA; $('#a-aviso').onchange = updA;
   $('#a-add').onclick = addEvento; enter('#a-titulo', addEvento);
+  $('#a-titulo').focus();
 }
-const avisoTxt = a => ({'0':'na hora', '30':'30 min antes', '60':'1 h antes', '1440':'1 dia antes'}[a] || '');
 function addEvento() {
   const titulo = $('#a-titulo').value.trim(); if (!titulo) return $('#a-titulo').focus();
   const hora = $('#a-hora').value;
   const aviso = hora ? $('#a-aviso').value : '';
-  create('Agenda', {titulo, data:cal.sel, hora, aviso, alarme:aviso !== '' ? $('#a-tipo').value : ''}, () => toast('Salvo no Google Agenda'));
+  const alarme = aviso !== '' ? $('#a-tipo').value : '';
+  closeModal();
+  create('Agenda', {titulo, data:cal.sel, hora, aviso, alarme}, () => toast('Compromisso salvo'));
 }
 
 /* ---------- FILMES E SÉRIES ---------- */
@@ -289,30 +326,87 @@ const ANOS = Array.from({length:new Date().getFullYear() + 2 - 1950}, (_, i) => 
 const NOTAS = Array.from({length:91}, (_, i) => (10 - i / 10).toFixed(1));
 const TEMPS = Array.from({length:30}, (_, i) => i + 1);
 const opts = (arr, ph) => (ph ? `<option value="">${ph}</option>` : '') + arr.map(v => `<option>${v}</option>`).join('');
+const ORDENS = [['az', 'A–Z'], ['genero', 'Gênero'], ['nota', 'Nota IMDb'], ['ano', 'Ano']];
 const setFilmes = v => { ui.filmes = v; drawFilmes(); };
-const setTipo = t => { ui.ftipo = t; drawFilmes(); $('#f-nome')?.focus(); };
+const setOrdem = v => { ui.ordem = v; drawFilmes(); };
+const cmpNome = (a, b) => a.nome.localeCompare(b.nome);
+const SORTS = {
+  az: cmpNome,
+  genero: (a, b) => (a.genero || '~').localeCompare(b.genero || '~') || cmpNome(a, b),
+  nota: (a, b) => (parseFloat(b.nota) || -1) - (parseFloat(a.nota) || -1) || cmpNome(a, b),
+  ano: (a, b) => (parseInt(b.ano) || 0) - (parseInt(a.ano) || 0) || cmpNome(a, b)
+};
+function filmeHTML(f) {
+  const vis = f.assistido === 'sim', serie = f.tipo === 'Série';
+  const sub = [f.genero, f.ano, f.nota ? '⭐ ' + f.nota : '', serie && f.temporadas ? f.temporadas + (f.temporadas == 1 ? ' temporada' : ' temporadas') : ''].filter(Boolean).map(esc).join(' · ');
+  const trailer = f.trailer ? `<a href="${esc(/^https?:/i.test(f.trailer) ? f.trailer : 'https://' + f.trailer)}" target="_blank" rel="noopener">▶ Trailer</a>` : '';
+  return `<li class="film ${vis ? 'done' : ''}">
+    ${f.capa ? `<img class="thumb" src="${esc(f.capa)}" alt="">` : `<div class="thumb">${serie ? '📺' : '🎬'}</div>`}
+    <div class="txt"><b>${esc(f.nome)}</b><small>${sub}</small>
+      <div class="acts">${trailer}<button onclick="patch('Filmes','${f.id}',{assistido:'${vis ? 'nao' : 'sim'}'})">${vis ? '↩ Voltar à fila' : '✓ Assistido'}</button>
+      <button onclick="remove('Filmes','${f.id}')" aria-label="Excluir">🗑</button></div></div></li>`;
+}
 function drawFilmes() {
-  const vistos = ui.filmes === 'visto', t = ui.ftipo, serie = t === 'Série';
-  const list = S.Filmes.filter(f => (f.assistido === 'sim') === vistos).sort((a, b) => a.nome.localeCompare(b.nome));
+  const vistos = ui.filmes === 'visto';
+  const list = S.Filmes.filter(f => (f.assistido === 'sim') === vistos).sort(SORTS[ui.ordem]);
   view.innerHTML = `
-  <div class="add"><b>O que você quer adicionar?</b>
+  ${tabsHTML([['ver', 'Para assistir'], ['visto', 'Assistidos']], ui.filmes, 'setFilmes')}
+  <div class="toolbar" style="margin-top:0"><span>Ordenar por</span></div>
+  ${tabsHTML(ORDENS, ui.ordem, 'setOrdem')}
+  <ul class="list" style="padding-bottom:80px">${list.map(filmeHTML).join('') || `<li class="empty">${vistos ? 'Nada assistido ainda.' : 'Nada na fila. Toque em + para adicionar.'}</li>`}</ul>
+  <button class="fab" onclick="novoFilme()" aria-label="Adicionar filme ou série">+</button>`;
+}
+
+/* ---- adicionar filme ou série (janela aberta pelo botão +) ---- */
+let capaTmp = '';
+const setTipo = t => { ui.ftipo = t; formFilme(); $('#f-nome')?.focus(); };
+function novoFilme() { ui.ftipo = ''; capaTmp = ''; formFilme(); }
+function formFilme() {
+  const t = ui.ftipo, serie = t === 'Série';
+  openModal(`<h2 style="text-transform:none">Adicionar filme ou série</h2>
     <div class="seg"><button class="${t === 'Filme' ? 'on' : ''}" onclick="setTipo('Filme')">🎬 Filme</button><button class="${serie ? 'on' : ''}" onclick="setTipo('Série')">📺 Série</button></div>
     ${t ? `<input id="f-nome" placeholder="Nome ${serie ? 'da série' : 'do filme'}" aria-label="Nome" maxlength="100">
     <div class="row"><label class="f">Gênero<select id="f-gen">${opts(GEN[t], 'Escolher')}</select></label>
       <label class="f">Ano de lançamento<select id="f-ano">${opts(ANOS, 'Escolher')}</select></label></div>
     <div class="row"><label class="f">Nota IMDb<select id="f-nota">${opts(NOTAS, 'Sem nota')}</select></label>
       ${serie ? `<label class="f">Temporadas<select id="f-temp">${opts(TEMPS)}</select></label>` : ''}</div>
-    <button class="primary" id="f-add">Adicionar ${serie ? 'série' : 'filme'}</button>` : ''}</div>
-  ${tabsHTML([['ver', 'Para assistir'], ['visto', 'Assistidos']], ui.filmes, 'setFilmes')}
-  <ul class="list">${list.map(f => itemHTML({sheet:'Filmes', id:f.id, done:vistos, check:`patch('Filmes','${f.id}',{assistido:'${vistos ? 'nao' : 'sim'}'})`, title:(f.tipo === 'Série' ? '📺 ' : '🎬 ') + f.nome,
-    sub:[f.genero, f.ano, f.nota ? '⭐ ' + f.nota : '', f.tipo === 'Série' && f.temporadas ? f.temporadas + (f.temporadas == 1 ? ' temporada' : ' temporadas') : ''].filter(Boolean).map(esc).join(' · ')})).join('')
-    || `<li class="empty">${vistos ? 'Nada assistido ainda.' : 'Nada na fila. Escolha Filme ou Série acima.'}</li>`}</ul>`;
-  if (t) { $('#f-add').onclick = addFilme; enter('#f-nome', addFilme); }
+    <label class="f">Capa (imagem)<input id="f-capa" type="file" accept="image/*"></label>
+    <img id="f-prev" class="thumb" alt="" ${capaTmp ? `src="${capaTmp}"` : 'hidden'}>
+    <label class="f">Link do trailer (YouTube)<input id="f-trailer" type="url" inputmode="url" placeholder="https://youtube.com/watch?v=..."></label>
+    <button class="primary" id="f-add">Adicionar ${serie ? 'série' : 'filme'}</button>` : ''}
+    <button class="chip" onclick="closeModal()">Cancelar</button>`);
+  if (!t) return;
+  $('#f-add').onclick = addFilme; enter('#f-nome', addFilme);
+  $('#f-capa').onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { capaTmp = await fileToCapa(file); const p = $('#f-prev'); p.src = capaTmp; p.hidden = false; }
+    catch { toast('Não foi possível usar essa imagem'); }
+  };
+}
+// reduz a imagem para uma miniatura pequena (cabe na célula da planilha)
+function fileToCapa(file) {
+  return new Promise((ok, fail) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const w = 150, h = Math.min(260, Math.round(img.height * w / img.width));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        ok(c.toDataURL('image/jpeg', 0.6));
+      };
+      img.onerror = fail; img.src = r.result;
+    };
+    r.onerror = fail; r.readAsDataURL(file);
+  });
 }
 function addFilme() {
   const nome = $('#f-nome').value.trim(); if (!nome) return $('#f-nome').focus();
   const tipo = ui.ftipo;
-  create('Filmes', {nome, tipo, genero:$('#f-gen').value, ano:$('#f-ano').value, nota:$('#f-nota').value, temporadas:tipo === 'Série' ? $('#f-temp').value : ''}, () => $('#f-nome')?.focus());
+  const data = {nome, tipo, genero:$('#f-gen').value, ano:$('#f-ano').value, nota:$('#f-nota').value,
+    temporadas:tipo === 'Série' ? $('#f-temp').value : '', capa:capaTmp, trailer:$('#f-trailer').value.trim()};
+  closeModal(); capaTmp = '';
+  create('Filmes', data);
 }
 
 /* ---------- FILHOS ---------- */
