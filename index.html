@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Carvalho">
 <meta name="theme-color" content="#0b2a6b">
-<link rel="apple-touch-icon" href="img/icon-180.png">
-<link rel="icon" href="img/icon-512.png">
+<link rel="apple-touch-icon" href="Img/icon-180.png">
+<link rel="icon" href="Img/icon-512.png">
 <link rel="manifest" href="manifest.json">
 <title>Residência Carvalho</title>
 <style>
@@ -71,12 +71,12 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
 <body>
 <header class="top"><div class="bar">
   <button class="icon-btn" id="back" aria-label="Voltar" hidden>←</button>
-  <img id="logo" src="img/logo.png" alt="Residência Carvalho">
+  <img id="logo" src="Img/logo.png" alt="Residência Carvalho">
   <h1 id="title" hidden></h1>
   <button class="icon-btn" id="refresh" aria-label="Atualizar" hidden>⟳</button>
 </div></header>
-<img id="banner" class="banner" src="img/banner.webp" alt="Organização e praticidade no seu dia a dia" hidden>
-<main><div id="view"></div><img id="foot" class="foot" src="img/rodape.png" alt="" hidden></main>
+<img id="banner" class="banner" src="Img/banner.webp" alt="Organização e praticidade no seu dia a dia" hidden>
+<main><div id="view"></div><img id="foot" class="foot" src="Img/rodape.png" alt="" hidden></main>
 <div id="toast" role="status"></div>
 
 <script>
@@ -163,7 +163,7 @@ async function load() {
 }
 function home() {
   view.innerHTML = `<div class="tiles">${TILES.map(([k, img, t, sub, c, tint]) => {
-    const inner = `<img class="ico" src="img/${img}.png" alt=""><span class="tx"><b>${t}</b><small>${sub}</small></span><span class="go" style="background:${tint};color:${c}">›</span>`;
+    const inner = `<img class="ico" src="Img/${img}.png" alt=""><span class="tx"><b>${t}</b><small>${sub}</small></span><span class="go" style="background:${tint};color:${c}">›</span>`;
     const st = `style="border-left:6px solid ${c}"`;
     return k === 'escala' ? `<a class="tile" href="${esc(ESCALA_URL)}" ${st}>${inner}</a>` : `<button class="tile" onclick="go('${k}')" ${st}>${inner}</button>`;
   }).join('')}</div>`;
