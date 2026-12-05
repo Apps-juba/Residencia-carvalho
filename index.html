@@ -75,7 +75,7 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
   <h1 id="title" hidden></h1>
   <button class="icon-btn" id="refresh" aria-label="Atualizar" hidden>⟳</button>
 </div></header>
-<img id="banner" class="banner" src="Img/banner.webp" alt="" hidden>
+<img id="banner" class="banner" src="Img/banner.webp" alt="Organização e praticidade no seu dia a dia" hidden>
 <main><div id="view"></div><img id="foot" class="foot" src="Img/rodape.png" alt="" hidden></main>
 <div id="toast" role="status"></div>
 
@@ -108,7 +108,7 @@ async function run(fn) { try { await fn(); } catch (e) { toast('Falha: ' + e.mes
 
 /* ---------- helpers de dados ---------- */
 const draw = () => PAGES[current]?.d();
-function create(sheet, data, after) { run(async () => { const r = await api(sheet, 'add', {data}); S[sheet].push(r); draw(); after && after(r); }); }
+function create(sheet, data, after) { run(async () => { const r = await api(sheet, 'add', {data:{...data, origem:'web'}}); S[sheet].push(r); draw(); after && after(r); }); }
 function patch(sheet, id, data) {
   const it = S[sheet].find(x => x.id === id); if (!it) return;
   Object.assign(it, data); draw();
@@ -178,15 +178,16 @@ function drawTarefas() {
     <div class="row"><label class="f">Prioridade<select id="t-prio"><option value="alta">Alta</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select></label>
     <label class="f">Data limite<input id="t-data" type="date"></label></div>
     <label class="f">Lembrete (opcional)<input id="t-lemb" type="datetime-local"></label>
+    <label class="f">Tipo de aviso<select id="t-tipo"><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
     <button class="primary" id="t-add">Adicionar tarefa</button></div>
   <div class="toolbar"><span>${pend} pendente${pend === 1 ? '' : 's'}</span></div>
   <ul class="list">${list.map(t => itemHTML({sheet:'Tarefas', id:t.id, cls:t.prioridade, done:t.status === 'feito', check:`toggleTarefa('${t.id}')`, title:t.titulo,
-    sub:`${PRIO[t.prioridade] || ''}${t.data_limite ? ' · até ' + fmtDate(t.data_limite) : ''}${t.lembrete ? ' · 🔔 ' + fmtDT(t.lembrete) : ''}`})).join('') || '<li class="empty">Nenhuma tarefa. Adicione a primeira acima.</li>'}</ul>`;
+    sub:`${PRIO[t.prioridade] || ''}${t.data_limite ? ' · até ' + fmtDate(t.data_limite) : ''}${t.lembrete ? ' · ' + (t.alarme === 'sim' ? '⏰ ' : '🔔 ') + fmtDT(t.lembrete) : ''}`})).join('') || '<li class="empty">Nenhuma tarefa. Adicione a primeira acima.</li>'}</ul>`;
   $('#t-add').onclick = addTarefa; enter('#t-titulo', addTarefa);
 }
 function addTarefa() {
   const titulo = $('#t-titulo').value.trim(); if (!titulo) return $('#t-titulo').focus();
-  const data = {titulo, prioridade:$('#t-prio').value, data_limite:$('#t-data').value, lembrete:$('#t-lemb').value, status:'pendente'};
+  const data = {titulo, prioridade:$('#t-prio').value, data_limite:$('#t-data').value, lembrete:$('#t-lemb').value, alarme:$('#t-lemb').value ? $('#t-tipo').value : '', status:'pendente'};
   create('Tarefas', data, () => data.lembrete && toast('Lembrete criado no Google Agenda'));
 }
 const toggleTarefa = id => patch('Tarefas', id, {status:S.Tarefas.find(x => x.id === id).status === 'feito' ? 'pendente' : 'feito'});
@@ -261,20 +262,23 @@ function drawAgenda() {
   <div class="grid">${cells}</div>
   <div class="toolbar"><b style="text-transform:capitalize;color:var(--ink)">${label}</b></div>
   <ul class="list" style="margin-bottom:14px">${evs.map(e => `<li class="item"><div class="txt"><b>${esc(e.titulo)}</b>
-    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.aviso !== '' && e.hora ? ' · 🔔 ' + avisoTxt(e.aviso) : ''}</small></div>
+    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.aviso !== '' && e.hora ? ' · ' + (e.alarme === 'sim' ? '⏰ ' : '🔔 ') + avisoTxt(e.aviso) : ''}</small></div>
     <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>
   <div class="add"><input id="a-titulo" placeholder="Novo compromisso" aria-label="Compromisso" maxlength="120">
     <div class="row"><label class="f">Hora (opcional)<input id="a-hora" type="time"></label>
     <label class="f">Lembrete<select id="a-aviso" disabled><option value="">Sem aviso</option><option value="0">Na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label></div>
+    <label class="f">Tipo de aviso<select id="a-tipo" disabled><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
     <button class="primary" id="a-add">Adicionar neste dia</button></div>`;
-  $('#a-hora').onchange = () => { $('#a-aviso').disabled = !$('#a-hora').value; };
+  const updA = () => { const h = $('#a-hora').value; $('#a-aviso').disabled = !h; $('#a-tipo').disabled = !h || $('#a-aviso').value === ''; };
+  $('#a-hora').onchange = updA; $('#a-aviso').onchange = updA;
   $('#a-add').onclick = addEvento; enter('#a-titulo', addEvento);
 }
 const avisoTxt = a => ({'0':'na hora', '30':'30 min antes', '60':'1 h antes', '1440':'1 dia antes'}[a] || '');
 function addEvento() {
   const titulo = $('#a-titulo').value.trim(); if (!titulo) return $('#a-titulo').focus();
   const hora = $('#a-hora').value;
-  create('Agenda', {titulo, data:cal.sel, hora, aviso:hora ? $('#a-aviso').value : ''}, () => toast('Salvo no Google Agenda'));
+  const aviso = hora ? $('#a-aviso').value : '';
+  create('Agenda', {titulo, data:cal.sel, hora, aviso, alarme:aviso !== '' ? $('#a-tipo').value : ''}, () => toast('Salvo no Google Agenda'));
 }
 
 /* ---------- FILMES E SÉRIES ---------- */
@@ -322,15 +326,21 @@ function drawFilhos() {
     <label class="f">Data (opcional)<input id="k-data" type="date"></label></div>
     <input id="k-titulo" placeholder="Título (ex.: Reunião da escola)" aria-label="Título" maxlength="120">
     <input id="k-det" placeholder="Detalhes (opcional)" aria-label="Detalhes" maxlength="300">
+    <div class="row"><label class="f">Hora (opcional)<input id="k-hora" type="time"></label>
+    <label class="f">Lembrete<select id="k-aviso" disabled><option value="">Sem aviso</option><option value="0">Na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label></div>
+    <label class="f">Tipo de aviso<select id="k-tipo" disabled><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
     <button class="primary" id="k-add">Adicionar</button></div>
   ${tabsHTML([['Todos', 'Todos'], ...CATS.map(c => [c, c])], ui.filhos, 'setFilhos')}
   <ul class="list">${list.map(x => itemHTML({sheet:'Filhos', id:x.id, done:x.feito === 'sim', check:`patch('Filhos','${x.id}',{feito:'${x.feito === 'sim' ? 'nao' : 'sim'}'})`, title:x.titulo,
-    sub:[esc(x.categoria), x.data ? fmtDate(x.data) : '', x.detalhe ? esc(x.detalhe) : ''].filter(Boolean).join(' · ')})).join('') || '<li class="empty">Nada por aqui. Adicione acima.</li>'}</ul>`;
+    sub:[esc(x.categoria), x.data ? fmtDate(x.data) + (x.hora ? ' ' + esc(x.hora) : '') + (x.aviso !== '' && x.hora ? (x.alarme === 'sim' ? ' ⏰' : ' 🔔') : '') : '', x.detalhe ? esc(x.detalhe) : ''].filter(Boolean).join(' · ')})).join('') || '<li class="empty">Nada por aqui. Adicione acima.</li>'}</ul>`;
   $('#k-add').onclick = addFilho; enter('#k-titulo', addFilho);
+  const updK = () => { const ok = $('#k-data').value && $('#k-hora').value; $('#k-aviso').disabled = !ok; $('#k-tipo').disabled = !ok || $('#k-aviso').value === ''; };
+  ['#k-data', '#k-hora', '#k-aviso'].forEach(i => $(i).onchange = updK);
 }
 function addFilho() {
   const titulo = $('#k-titulo').value.trim(); if (!titulo) return $('#k-titulo').focus();
-  create('Filhos', {categoria:$('#k-cat').value, titulo, detalhe:$('#k-det').value.trim(), data:$('#k-data').value, feito:'nao'});
+  const data = $('#k-data').value, hora = $('#k-hora').value, aviso = data && hora ? $('#k-aviso').value : '';
+  create('Filhos', {categoria:$('#k-cat').value, titulo, detalhe:$('#k-det').value.trim(), data, hora, aviso, alarme:aviso !== '' ? $('#k-tipo').value : '', feito:'nao'});
 }
 
 render();
