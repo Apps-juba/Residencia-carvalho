@@ -77,6 +77,11 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
 .film .acts a,.film .acts button{font-size:.85rem;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:inherit;text-decoration:none;background:var(--bg)}
 .day{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 .hint{font-size:.8rem;color:var(--muted);text-align:center;margin:-6px 0 10px}
+[data-lp],.film{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.film{touch-action:pan-y;transition:transform .15s,opacity .15s;cursor:pointer}
+.item[onclick]{cursor:pointer}
+.avbox{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}
+.avitem{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:8px;padding:4px 4px 4px 10px;font-size:.92rem}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
 </style>
 </head>
@@ -134,12 +139,11 @@ function remove(sheet, id) {
   if (!confirm('Excluir este item?')) return;
   run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); draw(); });
 }
-function itemHTML({cls = '', done, check, title, sub, extra = '', edit = '', sheet, id}) {
-  return `<li class="item ${cls} ${done ? 'done' : ''}">
-    <button class="check" onclick="${check}" aria-label="Marcar como ${done ? 'pendente' : 'feito'}">✓</button>
+function itemHTML({cls = '', done, check, title, sub, extra = '', lp = '', sheet, id}) {
+  return `<li class="item ${cls} ${done ? 'done' : ''}" ${check ? `onclick="${check}"` : ''} ${lp ? `data-lp="${lp}"` : ''}>
+    <span class="check" aria-hidden="true">✓</span>
     <div class="txt"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>${extra}
-    ${edit ? `<button class="del" onclick="${edit}" aria-label="Editar">✏️</button>` : ''}
-    <button class="del" onclick="remove('${sheet}','${id}')" aria-label="Excluir">🗑</button></li>`;
+    <button class="del" onclick="event.stopPropagation();remove('${sheet}','${id}')" aria-label="Excluir">🗑</button></li>`;
 }
 const tabsHTML = (opts, cur, fn) => `<div class="tabs">${opts.map(([v, l]) => `<button class="chip ${v === cur ? 'on' : ''}" onclick="${fn}('${v}')">${l}</button>`).join('')}</div>`;
 const fmtDate = s => { const [y, m, d] = s.slice(0, 10).split('-'); return `${d}/${m}`; };
@@ -197,21 +201,16 @@ function drawTarefas() {
   const list = [...S.Tarefas].sort((a, b) => (a.status === 'feito') - (b.status === 'feito') || (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) || (a.data_limite || '9').localeCompare(b.data_limite || '9'));
   const pend = list.filter(t => t.status !== 'feito').length;
   view.innerHTML = `
-  <div class="add"><input id="t-titulo" placeholder="Nova tarefa" aria-label="Título" maxlength="120">
-    <div class="row"><label class="f">Prioridade<select id="t-prio"><option value="alta">Alta</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select></label>
-    <label class="f">Data limite<input id="t-data" type="date"></label></div>
-    <label class="f">Lembrete (opcional)<input id="t-lemb" type="datetime-local"></label>
-    <label class="f">Tipo de aviso<select id="t-tipo"><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
-    <button class="primary" id="t-add">Adicionar tarefa</button></div>
   <div class="toolbar"><span>${pend} pendente${pend === 1 ? '' : 's'}</span></div>
-  <ul class="list">${list.map(t => itemHTML({sheet:'Tarefas', id:t.id, cls:t.prioridade, done:t.status === 'feito', check:`toggleTarefa('${t.id}')`, edit:`editTarefa('${t.id}')`, title:t.titulo,
-    sub:`${PRIO[t.prioridade] || ''}${t.data_limite ? ' · até ' + fmtDate(t.data_limite) : ''}${t.lembrete ? ' · ' + (t.alarme === 'sim' ? '⏰ ' : '🔔 ') + fmtDT(t.lembrete) : ''}`})).join('') || '<li class="empty">Nenhuma tarefa. Adicione a primeira acima.</li>'}</ul>`;
-  $('#t-add').onclick = addTarefa; enter('#t-titulo', addTarefa);
-}
-function addTarefa() {
-  const titulo = $('#t-titulo').value.trim(); if (!titulo) return $('#t-titulo').focus();
-  const data = {titulo, prioridade:$('#t-prio').value, data_limite:$('#t-data').value, lembrete:$('#t-lemb').value, alarme:$('#t-lemb').value ? $('#t-tipo').value : '', status:'pendente'};
-  create('Tarefas', data, () => data.lembrete && toast('Lembrete criado no Google Agenda'));
+  <p class="hint">Toque para marcar · segure para editar</p>
+  <ul class="list" style="padding-bottom:80px">${list.map(t => {
+    const av = avDe(t);
+    const legado = !av.length && t.lembrete ? '🔔 ' + fmtDT(t.lembrete) : '';
+    const quando = t.data_limite ? '📅 ' + fmtDate(t.data_limite) + (t.hora ? ' ' + esc(t.hora) : '') : '';
+    return itemHTML({sheet:'Tarefas', id:t.id, cls:t.prioridade, done:t.status === 'feito', check:`toggleTarefa('${t.id}')`, lp:`editTarefa('${t.id}')`, title:t.titulo,
+      sub:[PRIO[t.prioridade] || '', quando, t.data_limite && t.hora ? avResumo(av) : '', legado].filter(Boolean).join(' · ')});
+  }).join('') || '<li class="empty">Nenhuma tarefa. Toque em + para adicionar.</li>'}</ul>
+  <button class="fab" onclick="formTarefa(null)" aria-label="Nova tarefa">+</button>`;
 }
 const toggleTarefa = id => patch('Tarefas', id, {status:S.Tarefas.find(x => x.id === id).status === 'feito' ? 'pendente' : 'feito'});
 
@@ -232,8 +231,9 @@ function drawCompras() {
     <button class="chip" onclick="saveModelo()">💾 Salvar lista atual</button></div>
   ${ui.panel ? modelosHTML() : ''}
   <div class="toolbar"><span>${list.length - bought} para comprar</span>${bought ? `<button class="link" id="c-clear">Limpar comprados (${bought})</button>` : ''}</div>
-  <ul class="list">${list.map(i => itemHTML({sheet:'Compras', id:i.id, done:i.comprado === 'sim', check:`toggleCompra('${i.id}')`, edit:`editCompra('${i.id}')`, title:i.item,
-    extra:`<div class="stepper"><button onclick="qty('${i.id}',-1)" aria-label="Diminuir">−</button><span>${qtyOf(i)}</span><button onclick="qty('${i.id}',1)" aria-label="Aumentar">+</button></div>`})).join('') || '<li class="empty">Lista vazia. Adicione o que falta em casa.</li>'}</ul>`;
+  <p class="hint">Toque para marcar · segure para editar</p>
+  <ul class="list">${list.map(i => itemHTML({sheet:'Compras', id:i.id, done:i.comprado === 'sim', check:`toggleCompra('${i.id}')`, lp:`editCompra('${i.id}')`, title:i.item,
+    extra:`<div class="stepper"><button onclick="event.stopPropagation();qty('${i.id}',-1)" aria-label="Diminuir">−</button><span>${qtyOf(i)}</span><button onclick="event.stopPropagation();qty('${i.id}',1)" aria-label="Aumentar">+</button></div>`})).join('') || '<li class="empty">Lista vazia. Adicione o que falta em casa.</li>'}</ul>`;
   $('#c-add').onclick = addCompra; enter('#c-item', addCompra);
   const clr = $('#c-clear');
   if (clr) clr.onclick = () => run(async () => { await api('Compras', 'clear_bought'); S.Compras = S.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); });
@@ -270,7 +270,6 @@ function useModelo(id) {
 /* ---------- AGENDA ---------- */
 function calNav(d) { cal.m += d; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } drawAgenda(); }
 function selDay(k) { cal.sel = k; drawAgenda(); }
-const avisoTxt = a => ({'0':'na hora', '30':'30 min antes', '60':'1 h antes', '1440':'1 dia antes'}[a] || '');
 const dayLabel = k => new Date(k + 'T00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
 function drawAgenda() {
   const pad = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
@@ -284,12 +283,11 @@ function drawAgenda() {
     <span>${new Date(cal.y, cal.m, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}</span>
     <button class="icon-btn" onclick="calNav(1)" aria-label="Próximo mês">›</button></div>
   <div class="grid">${cells}</div>
-  <p class="hint">Segure um dia para adicionar um compromisso</p>
+  <p class="hint">Segure um dia para adicionar · segure um compromisso para editar</p>
   <div class="toolbar"><b style="text-transform:capitalize;color:var(--ink)">${dayLabel(cal.sel)}</b></div>
-  <ul class="list">${evs.map(e => `<li class="item"><div class="txt"><b>${esc(e.titulo)}</b>
-    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.aviso !== '' && e.hora ? ' · ' + (e.alarme === 'sim' ? '⏰ ' : '🔔 ') + avisoTxt(e.aviso) : ''}</small></div>
-    <button class="del" onclick="editEvento('${e.id}')" aria-label="Editar">✏️</button>
-    <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>`;
+  <ul class="list">${evs.map(e => { const av = avDe(e); return `<li class="item" data-lp="editEvento('${e.id}')"><div class="txt"><b>${esc(e.titulo)}</b>
+    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.hora && av.length ? ' · ' + avResumo(av) : ''}</small></div>
+    <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`; }).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>`;
   view.querySelectorAll('.day').forEach(btn => {
     const k = btn.dataset.k; let timer = null, fired = false;
     btn.addEventListener('pointerdown', () => { fired = false; timer = setTimeout(() => { fired = true; navigator.vibrate?.(30); novoEvento(k); }, 500); });
@@ -297,27 +295,6 @@ function drawAgenda() {
     btn.addEventListener('click', () => { if (fired) { fired = false; return; } selDay(k); });
     btn.addEventListener('contextmenu', e => e.preventDefault());
   });
-}
-function novoEvento(k) {
-  cal.sel = k;
-  openModal(`<h2>Novo compromisso · ${dayLabel(k)}</h2>
-    <input id="a-titulo" placeholder="Compromisso" aria-label="Compromisso" maxlength="120">
-    <div class="row"><label class="f">Hora (opcional)<input id="a-hora" type="time"></label>
-    <label class="f">Lembrete<select id="a-aviso" disabled><option value="">Sem aviso</option><option value="0">Na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label></div>
-    <label class="f">Tipo de aviso<select id="a-tipo" disabled><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
-    <button class="primary" id="a-add">Adicionar</button><button class="chip" onclick="closeModal()">Cancelar</button>`);
-  const updA = () => { const h = $('#a-hora').value; $('#a-aviso').disabled = !h; $('#a-tipo').disabled = !h || $('#a-aviso').value === ''; };
-  $('#a-hora').onchange = updA; $('#a-aviso').onchange = updA;
-  $('#a-add').onclick = addEvento; enter('#a-titulo', addEvento);
-  $('#a-titulo').focus();
-}
-function addEvento() {
-  const titulo = $('#a-titulo').value.trim(); if (!titulo) return $('#a-titulo').focus();
-  const hora = $('#a-hora').value;
-  const aviso = hora ? $('#a-aviso').value : '';
-  const alarme = aviso !== '' ? $('#a-tipo').value : '';
-  closeModal();
-  create('Agenda', {titulo, data:cal.sel, hora, aviso, alarme}, () => toast('Compromisso salvo'));
 }
 
 /* ---------- FILMES E SÉRIES ---------- */
@@ -338,16 +315,15 @@ const SORTS = {
   nota: (a, b) => (parseFloat(b.nota) || -1) - (parseFloat(a.nota) || -1) || cmpNome(a, b),
   ano: (a, b) => (parseInt(b.ano) || 0) - (parseInt(a.ano) || 0) || cmpNome(a, b)
 };
+const toggleFilme = id => patch('Filmes', id, {assistido:S.Filmes.find(x => x.id === id).assistido === 'sim' ? 'nao' : 'sim'});
 function filmeHTML(f) {
   const vis = f.assistido === 'sim', serie = f.tipo === 'Série';
   const sub = [f.genero, f.ano, f.nota ? '⭐ ' + f.nota : '', serie && f.temporadas ? f.temporadas + (f.temporadas == 1 ? ' temporada' : ' temporadas') : ''].filter(Boolean).map(esc).join(' · ');
-  const trailer = f.trailer ? `<a href="${esc(/^https?:/i.test(f.trailer) ? f.trailer : 'https://' + f.trailer)}" target="_blank" rel="noopener">▶ Trailer</a>` : '';
-  return `<li class="film ${vis ? 'done' : ''}">
+  const trailer = f.trailer ? `<a href="${esc(/^https?:/i.test(f.trailer) ? f.trailer : 'https://' + f.trailer)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">▶ Trailer</a>` : '';
+  return `<li class="film ${vis ? 'done' : ''}" data-id="${f.id}" data-lp="editarFilme('${f.id}')" onclick="toggleFilme('${f.id}')">
     ${f.capa ? `<img class="thumb" src="${esc(f.capa)}" alt="">` : `<div class="thumb">${serie ? '📺' : '🎬'}</div>`}
     <div class="txt"><b>${esc(f.nome)}</b><small>${sub}</small>
-      <div class="acts">${trailer}<button onclick="patch('Filmes','${f.id}',{assistido:'${vis ? 'nao' : 'sim'}'})">${vis ? '↩ Voltar à fila' : '✓ Assistido'}</button>
-      <button onclick="editarFilme('${f.id}')" aria-label="Editar">✏️</button>
-      <button onclick="remove('Filmes','${f.id}')" aria-label="Excluir">🗑</button></div></div></li>`;
+      <div class="acts">${trailer}<button onclick="event.stopPropagation();remove('Filmes','${f.id}')" aria-label="Excluir">🗑</button></div></div></li>`;
 }
 function drawFilmes() {
   const vistos = ui.filmes === 'visto';
@@ -356,6 +332,7 @@ function drawFilmes() {
   ${tabsHTML([['ver', 'Para assistir'], ['visto', 'Assistidos']], ui.filmes, 'setFilmes')}
   <div class="toolbar" style="margin-top:0"><span>Ordenar por</span></div>
   ${tabsHTML(ORDENS, ui.ordem, 'setOrdem')}
+  <p class="hint">Deslize para o lado ou toque para marcar como assistido · segure para editar</p>
   <ul class="list" style="padding-bottom:80px">${list.map(filmeHTML).join('') || `<li class="empty">${vistos ? 'Nada assistido ainda.' : 'Nada na fila. Toque em + para adicionar.'}</li>`}</ul>
   <button class="fab" onclick="novoFilme()" aria-label="Adicionar filme ou série">+</button>`;
 }
@@ -423,49 +400,115 @@ function saveFilme() {
 /* ---------- FILHOS ---------- */
 const CATS = ['Importante', 'Compromisso', 'Programação', 'Compras'];
 const setFilhos = v => { ui.filhos = v; drawFilhos(); };
+const toggleFilho = id => patch('Filhos', id, {feito:S.Filhos.find(x => x.id === id).feito === 'sim' ? 'nao' : 'sim'});
 function drawFilhos() {
   const list = S.Filhos.filter(x => ui.filhos === 'Todos' || x.categoria === ui.filhos)
-    .sort((a, b) => (a.feito === 'sim') - (b.feito === 'sim') || (a.data || '9').localeCompare(b.data || '9'));
+    .sort((a, b) => (a.feito === 'sim') - (b.feito === 'sim') || (a.data || '9').localeCompare(b.data || '9') || (a.hora || '').localeCompare(b.hora || ''));
   view.innerHTML = `
-  <div class="add"><div class="row"><label class="f">Categoria<select id="k-cat">${CATS.map(c => `<option ${c === (ui.filhos === 'Todos' ? 'Importante' : ui.filhos) ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
-    <label class="f">Data (opcional)<input id="k-data" type="date"></label></div>
-    <input id="k-titulo" placeholder="Título (ex.: Reunião da escola)" aria-label="Título" maxlength="120">
-    <input id="k-det" placeholder="Detalhes (opcional)" aria-label="Detalhes" maxlength="300">
-    <div class="row"><label class="f">Hora (opcional)<input id="k-hora" type="time"></label>
-    <label class="f">Lembrete<select id="k-aviso" disabled><option value="">Sem aviso</option><option value="0">Na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="1440">1 dia antes</option></select></label></div>
-    <label class="f">Tipo de aviso<select id="k-tipo" disabled><option value="">🔔 Notificação (Google Agenda)</option><option value="sim">⏰ Alarme no Android</option></select></label>
-    <button class="primary" id="k-add">Adicionar</button></div>
   ${tabsHTML([['Todos', 'Todos'], ...CATS.map(c => [c, c])], ui.filhos, 'setFilhos')}
-  <ul class="list">${list.map(x => itemHTML({sheet:'Filhos', id:x.id, done:x.feito === 'sim', check:`patch('Filhos','${x.id}',{feito:'${x.feito === 'sim' ? 'nao' : 'sim'}'})`, title:x.titulo, edit:`editFilho('${x.id}')`,
-    sub:[esc(x.categoria), x.data ? fmtDate(x.data) + (x.hora ? ' ' + esc(x.hora) : '') + (x.aviso !== '' && x.hora ? (x.alarme === 'sim' ? ' ⏰' : ' 🔔') : '') : '', x.detalhe ? esc(x.detalhe) : ''].filter(Boolean).join(' · ')})).join('') || '<li class="empty">Nada por aqui. Adicione acima.</li>'}</ul>`;
-  $('#k-add').onclick = addFilho; enter('#k-titulo', addFilho);
-  const updK = () => { const ok = $('#k-data').value && $('#k-hora').value; $('#k-aviso').disabled = !ok; $('#k-tipo').disabled = !ok || $('#k-aviso').value === ''; };
-  ['#k-data', '#k-hora', '#k-aviso'].forEach(i => $(i).onchange = updK);
-}
-function addFilho() {
-  const titulo = $('#k-titulo').value.trim(); if (!titulo) return $('#k-titulo').focus();
-  const data = $('#k-data').value, hora = $('#k-hora').value, aviso = data && hora ? $('#k-aviso').value : '';
-  create('Filhos', {categoria:$('#k-cat').value, titulo, detalhe:$('#k-det').value.trim(), data, hora, aviso, alarme:aviso !== '' ? $('#k-tipo').value : '', feito:'nao'});
+  <p class="hint">Toque para marcar · segure para editar</p>
+  <ul class="list" style="padding-bottom:80px">${list.map(x => {
+    const av = avDe(x);
+    const quando = x.data ? fmtDate(x.data) + (x.hora ? ' ' + esc(x.hora) : '') : '';
+    return itemHTML({sheet:'Filhos', id:x.id, done:x.feito === 'sim', check:`toggleFilho('${x.id}')`, lp:`editFilho('${x.id}')`, title:x.titulo,
+      sub:[esc(x.categoria), quando, x.data && x.hora ? avResumo(av) : '', x.detalhe ? esc(x.detalhe) : ''].filter(Boolean).join(' · ')});
+  }).join('') || '<li class="empty">Nada por aqui. Toque em + para adicionar.</li>'}</ul>
+  <button class="fab" onclick="formFilho(null)" aria-label="Adicionar">+</button>`;
 }
 
-/* ---------- EDIÇÃO (tarefas, compras, agenda, filhos) ---------- */
+/* ---------- LEMBRETES E ALARMES (vários por item) ---------- */
+// avisos = "n:4320,n:720,a:60"  (n = notificação pelo Google Agenda, a = alarme no Android; número = minutos antes)
+const PRESETS = [['Na hora', 0], ['5 min antes', 5], ['15 min antes', 15], ['30 min antes', 30], ['1 hora antes', 60], ['2 horas antes', 120], ['3 horas antes', 180],
+  ['6 horas antes', 360], ['12 horas antes', 720], ['1 dia antes', 1440], ['2 dias antes', 2880], ['3 dias antes (72 h)', 4320], ['1 semana antes', 10080]];
+const avLabel = m => m === 0 ? 'Na hora' : m % 1440 === 0 ? `${m / 1440} ${m / 1440 === 1 ? 'dia' : 'dias'} antes` : m % 60 === 0 ? `${m / 60} ${m / 60 === 1 ? 'hora' : 'horas'} antes` : `${m} min antes`;
+const parseAv = str => String(str || '').split(',').map(x => x.trim().split(':')).filter(p => (p[0] === 'n' || p[0] === 'a') && parseInt(p[1]) >= 0).map(p => ({t:p[0], m:parseInt(p[1])}));
+const avStr = l => l.map(a => `${a.t}:${a.m}`).join(',');
+const avDe = r => { const n = parseAv(r.avisos); if (n.length || r.avisos) return n; return r.aviso !== undefined && r.aviso !== '' && !isNaN(+r.aviso) ? [{t:r.alarme === 'sim' ? 'a' : 'n', m:+r.aviso}] : []; };
+const avResumo = l => l.map(a => (a.t === 'a' ? '⏰ ' : '🔔 ') + avLabel(a.m)).join(' · ');
+let avTmp = [];
+const avBox = () => '<div id="av-box" class="avbox"></div>';
+function drawAv() {
+  const b = $('#av-box'); if (!b) return;
+  b.innerHTML = `<b>Lembretes e alarmes</b>
+    ${avTmp.map((a, i) => `<div class="avitem"><span>${a.t === 'a' ? '⏰ Alarme' : '🔔 Notificação'} · ${avLabel(a.m)}</span><button class="del" onclick="delAv(${i})" aria-label="Remover">✕</button></div>`).join('')}
+    <div class="row"><label class="f">Tipo<select id="av-tipo"><option value="n">🔔 Notificação</option><option value="a">⏰ Alarme (Android)</option></select></label>
+    <label class="f">Quando<select id="av-quando">${PRESETS.map(([l, m]) => `<option value="${m}">${l}</option>`).join('')}<option value="x">Personalizado…</option></select></label></div>
+    <div class="row" id="av-custom" hidden><label class="f">Quantidade<input id="av-num" type="number" min="1" value="2" inputmode="numeric"></label>
+    <label class="f">Unidade<select id="av-un"><option value="1">minutos</option><option value="60" selected>horas</option><option value="1440">dias</option></select></label></div>
+    <button class="chip" onclick="addAv()">＋ Adicionar</button>
+    <small style="color:var(--muted)">Notificação chega pelo Google Agenda (iPhone e Android). Alarme toca no Android. Só valem com data e hora definidas.</small>`;
+  $('#av-quando').onchange = () => { $('#av-custom').hidden = $('#av-quando').value !== 'x'; };
+}
+function addAv() {
+  const t = $('#av-tipo').value; let m;
+  if ($('#av-quando').value === 'x') m = Math.max(0, parseInt($('#av-num').value) || 0) * parseInt($('#av-un').value);
+  else m = parseInt($('#av-quando').value);
+  if (t === 'n') m = Math.min(m, 40320);
+  if (!avTmp.some(a => a.t === t && a.m === m)) avTmp.push({t, m});
+  avTmp.sort((a, b) => b.m - a.m || a.t.localeCompare(b.t));
+  drawAv();
+}
+function delAv(i) { avTmp.splice(i, 1); drawAv(); }
+
+/* ---------- formulários de adicionar / editar ---------- */
 const selHTML = (id, options, val) => `<select id="${id}">${options.map(([v, l]) => `<option value="${v}" ${String(v) === String(val ?? '') ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-const AVISO_OPTS = [['', 'Sem aviso'], ['0', 'Na hora'], ['30', '30 min antes'], ['60', '1 hora antes'], ['1440', '1 dia antes']];
-const TIPO_OPTS = [['', '🔔 Notificação (Google Agenda)'], ['sim', '⏰ Alarme no Android']];
-const salvarBtns = '<button class="primary" id="e-save">Salvar alterações</button><button class="chip" onclick="closeModal()">Cancelar</button>';
+const botoes = (rotulo, id) => `<button class="primary" id="${id}">${rotulo}</button><button class="chip" onclick="closeModal()">Cancelar</button>`;
 
-function editTarefa(id) {
-  const t = S.Tarefas.find(x => x.id === id); if (!t) return;
-  openModal(`<h2 style="text-transform:none">Editar tarefa</h2>
-    <input id="e-titulo" value="${esc(t.titulo)}" maxlength="120" aria-label="Título">
-    <div class="row"><label class="f">Prioridade${selHTML('e-prio', [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], t.prioridade || 'media')}</label>
-    <label class="f">Data limite<input id="e-data" type="date" value="${esc(t.data_limite)}"></label></div>
-    <label class="f">Lembrete<input id="e-lemb" type="datetime-local" value="${esc(t.lembrete)}"></label>
-    <label class="f">Tipo de aviso${selHTML('e-tipo', TIPO_OPTS, t.alarme === 'sim' ? 'sim' : '')}</label>${salvarBtns}`);
-  $('#e-save').onclick = () => {
-    const titulo = $('#e-titulo').value.trim(); if (!titulo) return $('#e-titulo').focus();
-    const lemb = $('#e-lemb').value; closeModal();
-    patch('Tarefas', id, {titulo, prioridade:$('#e-prio').value, data_limite:$('#e-data').value, lembrete:lemb, alarme:lemb ? $('#e-tipo').value : ''});
+const editTarefa = id => formTarefa(S.Tarefas.find(x => x.id === id));
+function formTarefa(t) {
+  const v = t || {}; avTmp = t ? avDe(t) : [];
+  let data = v.data_limite || '', hora = v.hora || '';
+  if (t && !t.avisos && t.lembrete) { const [d, h] = t.lembrete.split('T'); data = data || d; hora = hora || h || ''; avTmp = [{t:t.alarme === 'sim' ? 'a' : 'n', m:0}]; } // tarefas antigas
+  openModal(`<h2 style="text-transform:none">${t ? 'Editar tarefa' : 'Nova tarefa'}</h2>
+    <input id="t-titulo" value="${esc(v.titulo || '')}" placeholder="Tarefa" aria-label="Título" maxlength="120">
+    <label class="f">Prioridade${selHTML('t-prio', [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], v.prioridade || 'media')}</label>
+    <div class="row"><label class="f">Data<input id="t-data" type="date" value="${esc(data)}"></label><label class="f">Hora<input id="t-hora" type="time" value="${esc(hora)}"></label></div>
+    ${avBox()}${botoes(t ? 'Salvar alterações' : 'Adicionar tarefa', 't-save')}`);
+  drawAv();
+  $('#t-save').onclick = () => {
+    const titulo = $('#t-titulo').value.trim(); if (!titulo) return $('#t-titulo').focus();
+    const d = $('#t-data').value, h = $('#t-hora').value;
+    const campos = {titulo, prioridade:$('#t-prio').value, data_limite:d, hora:h, avisos:d && h ? avStr(avTmp) : '', lembrete:'', alarme:''};
+    closeModal();
+    if (t) patch('Tarefas', t.id, campos); else create('Tarefas', {...campos, status:'pendente'});
+  };
+}
+
+const novoEvento = k => { cal.sel = k; formEvento(null, k); };
+const editEvento = id => formEvento(S.Agenda.find(x => x.id === id), null);
+function formEvento(e, k) {
+  const v = e || {}; avTmp = e ? avDe(e) : []; const dia = e ? e.data : k;
+  openModal(`<h2 style="text-transform:none">${e ? 'Editar compromisso' : 'Novo compromisso · ' + dayLabel(dia)}</h2>
+    <input id="a-titulo" value="${esc(v.titulo || '')}" placeholder="Compromisso" aria-label="Compromisso" maxlength="120">
+    <div class="row"><label class="f">Data<input id="a-data" type="date" value="${esc(dia)}"></label><label class="f">Hora (opcional)<input id="a-hora" type="time" value="${esc(v.hora || '')}"></label></div>
+    ${avBox()}${botoes(e ? 'Salvar alterações' : 'Adicionar', 'a-save')}`);
+  drawAv();
+  $('#a-save').onclick = () => {
+    const titulo = $('#a-titulo').value.trim(), data = $('#a-data').value; if (!titulo || !data) return;
+    const hora = $('#a-hora').value;
+    const campos = {titulo, data, hora, avisos:hora ? avStr(avTmp) : '', aviso:'', alarme:''};
+    closeModal();
+    const [y, m] = data.split('-'); cal.y = +y; cal.m = +m - 1; cal.sel = data;
+    if (e) patch('Agenda', e.id, campos); else create('Agenda', campos, () => toast('Compromisso salvo'));
+  };
+}
+
+const editFilho = id => formFilho(S.Filhos.find(x => x.id === id));
+function formFilho(x) {
+  const v = x || {}; avTmp = x ? avDe(x) : [];
+  openModal(`<h2 style="text-transform:none">${x ? 'Editar item' : 'Novo item'}</h2>
+    <label class="f">Categoria${selHTML('k-cat', CATS.map(c => [c, c]), v.categoria || (ui.filhos === 'Todos' ? 'Importante' : ui.filhos))}</label>
+    <input id="k-titulo" value="${esc(v.titulo || '')}" placeholder="Título (ex.: Reunião da escola)" aria-label="Título" maxlength="120">
+    <input id="k-det" value="${esc(v.detalhe || '')}" placeholder="Detalhes (opcional)" aria-label="Detalhes" maxlength="300">
+    <div class="row"><label class="f">Data<input id="k-data" type="date" value="${esc(v.data || '')}"></label><label class="f">Hora<input id="k-hora" type="time" value="${esc(v.hora || '')}"></label></div>
+    ${avBox()}${botoes(x ? 'Salvar alterações' : 'Adicionar', 'k-save')}`);
+  drawAv();
+  $('#k-save').onclick = () => {
+    const titulo = $('#k-titulo').value.trim(); if (!titulo) return $('#k-titulo').focus();
+    const d = $('#k-data').value, h = $('#k-hora').value;
+    const campos = {categoria:$('#k-cat').value, titulo, detalhe:$('#k-det').value.trim(), data:d, hora:h, avisos:d && h ? avStr(avTmp) : '', aviso:'', alarme:''};
+    closeModal();
+    if (x) patch('Filhos', x.id, campos); else create('Filhos', {...campos, feito:'nao'});
   };
 }
 
@@ -473,7 +516,7 @@ function editCompra(id) {
   const c = S.Compras.find(x => x.id === id); if (!c) return;
   openModal(`<h2 style="text-transform:none">Editar item</h2>
     <input id="e-item" value="${esc(c.item)}" maxlength="80" aria-label="Item">
-    <label class="f">Quantidade<input id="e-qtd" type="number" min="1" inputmode="numeric" value="${qtyOf(c)}"></label>${salvarBtns}`);
+    <label class="f">Quantidade<input id="e-qtd" type="number" min="1" inputmode="numeric" value="${qtyOf(c)}"></label>${botoes('Salvar alterações', 'e-save')}`);
   $('#e-save').onclick = () => {
     const item = $('#e-item').value.trim(); if (!item) return $('#e-item').focus();
     const q = String(Math.max(1, parseInt($('#e-qtd').value) || 1)); closeModal();
@@ -481,41 +524,34 @@ function editCompra(id) {
   };
 }
 
-function editEvento(id) {
-  const e = S.Agenda.find(x => x.id === id); if (!e) return;
-  openModal(`<h2 style="text-transform:none">Editar compromisso</h2>
-    <input id="e-titulo" value="${esc(e.titulo)}" maxlength="120" aria-label="Compromisso">
-    <div class="row"><label class="f">Data<input id="e-data" type="date" value="${esc(e.data)}"></label>
-    <label class="f">Hora (opcional)<input id="e-hora" type="time" value="${esc(e.hora)}"></label></div>
-    <div class="row"><label class="f">Lembrete${selHTML('e-aviso', AVISO_OPTS, e.aviso)}</label>
-    <label class="f">Tipo de aviso${selHTML('e-tipo', TIPO_OPTS, e.alarme === 'sim' ? 'sim' : '')}</label></div>${salvarBtns}`);
-  $('#e-save').onclick = () => {
-    const titulo = $('#e-titulo').value.trim(), data = $('#e-data').value;
-    if (!titulo || !data) return;
-    const hora = $('#e-hora').value, aviso = hora ? $('#e-aviso').value : '', alarme = aviso !== '' ? $('#e-tipo').value : '';
-    closeModal();
-    const [y, m] = data.split('-'); cal.y = +y; cal.m = +m - 1; cal.sel = data;
-    patch('Agenda', id, {titulo, data, hora, aviso, alarme});
-  };
-}
-
-function editFilho(id) {
-  const x = S.Filhos.find(i => i.id === id); if (!x) return;
-  openModal(`<h2 style="text-transform:none">Editar item</h2>
-    <label class="f">Categoria${selHTML('e-cat', CATS.map(c => [c, c]), x.categoria)}</label>
-    <input id="e-titulo" value="${esc(x.titulo)}" maxlength="120" aria-label="Título">
-    <input id="e-det" value="${esc(x.detalhe)}" placeholder="Detalhes (opcional)" maxlength="300" aria-label="Detalhes">
-    <div class="row"><label class="f">Data<input id="e-data" type="date" value="${esc(x.data)}"></label>
-    <label class="f">Hora<input id="e-hora" type="time" value="${esc(x.hora)}"></label></div>
-    <div class="row"><label class="f">Lembrete${selHTML('e-aviso', AVISO_OPTS, x.aviso)}</label>
-    <label class="f">Tipo de aviso${selHTML('e-tipo', TIPO_OPTS, x.alarme === 'sim' ? 'sim' : '')}</label></div>${salvarBtns}`);
-  $('#e-save').onclick = () => {
-    const titulo = $('#e-titulo').value.trim(); if (!titulo) return $('#e-titulo').focus();
-    const data = $('#e-data').value, hora = $('#e-hora').value, aviso = data && hora ? $('#e-aviso').value : '';
-    closeModal();
-    patch('Filhos', id, {categoria:$('#e-cat').value, titulo, detalhe:$('#e-det').value.trim(), data, hora, aviso, alarme:aviso !== '' ? $('#e-tipo').value : ''});
-  };
-}
+/* ---------- segurar para editar · deslizar filme para marcar ---------- */
+let lpTimer = null, lpFired = false, lpX = 0, lpY = 0, sw = null;
+view.addEventListener('pointerdown', e => {
+  lpFired = false; clearTimeout(lpTimer); sw = null;
+  if (e.target.closest('a,button,input,select')) return;
+  const el = e.target.closest('[data-lp]'); if (!el) return;
+  lpX = e.clientX; lpY = e.clientY;
+  lpTimer = setTimeout(() => { sw = null; lpFired = true; navigator.vibrate?.(30); new Function(el.dataset.lp)(); }, 500);
+  const f = e.target.closest('.film'); if (f) sw = {el:f, id:f.dataset.id, dx:0};
+});
+view.addEventListener('pointermove', e => {
+  if (Math.abs(e.clientX - lpX) > 10 || Math.abs(e.clientY - lpY) > 10) clearTimeout(lpTimer);
+  if (!sw) return;
+  const dx = e.clientX - lpX, dy = e.clientY - lpY;
+  if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+    sw.dx = dx; sw.el.style.transform = `translateX(${dx}px)`; sw.el.style.opacity = String(1 - Math.min(Math.abs(dx) / 300, .5));
+  }
+});
+const endPress = () => {
+  clearTimeout(lpTimer);
+  if (!sw) return;
+  const {el, id, dx} = sw; sw = null;
+  if (Math.abs(dx) > 12) lpFired = true; // arrastar não conta como toque
+  if (Math.abs(dx) > 90) toggleFilme(id); else { el.style.transform = ''; el.style.opacity = ''; }
+};
+['pointerup', 'pointercancel'].forEach(t => view.addEventListener(t, endPress));
+view.addEventListener('contextmenu', e => { if (e.target.closest('[data-lp]')) e.preventDefault(); });
+view.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
 
 render();
 </script>
