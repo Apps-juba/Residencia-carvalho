@@ -1,9 +1,0 @@
-Residência Carvalho — pacote de imagens
-
-Ícones: PNG 512x512 com transparência.
-Logo: PNG 600x200 com transparência.
-Rodapé: PNG 1200x200 com transparência.
-Banner: WebP 1200x700.
-Ícones do app: PNG 180x180 e 512x512 com fundo azul-marinho sólido.
-
-Observação: os ícones foram recortados da arte gerada em conjunto; confira visualmente antes de publicar.
