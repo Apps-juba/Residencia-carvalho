@@ -131,7 +131,8 @@ async function run(fn) { try { await fn(); } catch (e) { toast('Falha: ' + e.mes
 
 /* ---------- helpers de dados ---------- */
 let dirty = false;
-const draw = () => { dirty = false; PAGES[current]?.d(); };
+const cacheSet = k => { try { localStorage.setItem('c_' + k, JSON.stringify(S[k])); } catch {} };
+const draw = () => { dirty = false; PAGES[current]?.d(); PAGES[current]?.s.forEach(cacheSet); };
 const modalEl = $('#modal');
 function openModal(html) { modalEl.innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`; }
 function closeModal() { modalEl.innerHTML = ''; }
@@ -189,7 +190,7 @@ function render() {
 }
 async function load(auto) {
   const page = current; refreshBtn.classList.add('spin');
-  try { await Promise.all(PAGES[page].s.map(async s => { S[s] = await api(s, 'list'); })); } catch (e) { if (!auto) toast('Falha: ' + e.message); }
+  try { await Promise.all(PAGES[page].s.map(async s => { S[s] = await api(s, 'list'); cacheSet(s); })); } catch (e) { if (!auto) toast('Falha: ' + e.message); }
   refreshBtn.classList.remove('spin');
   if (current === page && !(auto && busy())) draw();
 }
@@ -625,7 +626,10 @@ function pageSwipe(dir) {
   else if (current === 'compras') setCompras(dir > 0 ? 'comprados' : 'comprar');
 }
 
+// abre já com a última lista conhecida e atualiza pela internet em seguida
+Object.keys(S).forEach(k => { try { S[k] = JSON.parse(localStorage.getItem('c_' + k) || '[]'); } catch {} });
 render();
+setTimeout(() => Object.keys(S).forEach(k => api(k, 'list').then(r => { S[k] = r; cacheSet(k); if (PAGES[current]?.s.includes(k) && !busy()) draw(); }).catch(() => {})), 300);
 </script>
 </body>
 </html>
