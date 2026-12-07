@@ -82,6 +82,11 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
 .item[onclick]{cursor:pointer}
 .avbox{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}
 .avitem{display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:8px;padding:4px 4px 4px 10px;font-size:.92rem}
+.item.done,.film.done{background:#e6f6ea;opacity:1}
+.item.done .txt,.film.done .txt{color:var(--muted)}
+.item,.film{transition:background .2s}
+main{min-height:75vh}
+html{touch-action:pan-y pinch-zoom}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
 </style>
 </head>
@@ -110,7 +115,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'}, PRIO_ORDER = {alta:0, media:1, baixa:2};
 const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[]};
-const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos'};
+const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos', tarefas:'pend', compras:'comprar'};
 const cal = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:iso(new Date())};
 let current = 'home';
 
@@ -118,6 +123,7 @@ async function api(sheet, action, extra = {}) {
   const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:API_KEY, sheet, action, ...extra})});
   const j = await res.json();
   if (!j.ok) throw new Error(j.error || 'Erro na API');
+  api.last = j;
   return j.data;
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3000); }
@@ -139,9 +145,8 @@ function remove(sheet, id) {
   if (!confirm('Excluir este item?')) return;
   run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); draw(); });
 }
-function itemHTML({cls = '', done, check, title, sub, extra = '', lp = '', sheet, id}) {
-  return `<li class="item ${cls} ${done ? 'done' : ''}" ${check ? `onclick="${check}"` : ''} ${lp ? `data-lp="${lp}"` : ''}>
-    <span class="check" aria-hidden="true">✓</span>
+function itemHTML({cls = '', done, tap = '', lp = '', sw = '', title, sub, extra = '', sheet, id}) {
+  return `<li class="item ${cls} ${done ? 'done' : ''}" ${tap ? `onclick="${tap}"` : ''} ${lp ? `data-lp="${lp}"` : ''} ${sw ? `data-sw="${sw}"` : ''}>
     <div class="txt"><b>${esc(title)}</b>${sub ? `<small>${sub}</small>` : ''}</div>${extra}
     <button class="del" onclick="event.stopPropagation();remove('${sheet}','${id}')" aria-label="Excluir">🗑</button></li>`;
 }
@@ -197,19 +202,22 @@ function home() {
 }
 
 /* ---------- TAREFAS ---------- */
+const setTarefas = v => { ui.tarefas = v; drawTarefas(); };
 function drawTarefas() {
-  const list = [...S.Tarefas].sort((a, b) => (a.status === 'feito') - (b.status === 'feito') || (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) || (a.data_limite || '9').localeCompare(b.data_limite || '9'));
-  const pend = list.filter(t => t.status !== 'feito').length;
+  const feitas = ui.tarefas === 'feito';
+  const nP = S.Tarefas.filter(t => t.status !== 'feito').length, nF = S.Tarefas.length - nP;
+  const list = S.Tarefas.filter(t => (t.status === 'feito') === feitas)
+    .sort((a, b) => (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) || (a.data_limite || '9').localeCompare(b.data_limite || '9') || a.titulo.localeCompare(b.titulo));
   view.innerHTML = `
-  <div class="toolbar"><span>${pend} pendente${pend === 1 ? '' : 's'}</span></div>
-  <p class="hint">Toque para marcar · segure para editar</p>
+  ${tabsHTML([['pend', `Pendentes (${nP})`], ['feito', `Concluídas (${nF})`]], ui.tarefas, 'setTarefas')}
+  <p class="hint">Deslize a tarefa para ${feitas ? 'reabrir' : 'concluir'} · toque para ver detalhes · segure para editar · deslize a tela para trocar de lista</p>
   <ul class="list" style="padding-bottom:80px">${list.map(t => {
     const av = avDe(t);
     const legado = !av.length && t.lembrete ? '🔔 ' + fmtDT(t.lembrete) : '';
     const quando = t.data_limite ? '📅 ' + fmtDate(t.data_limite) + (t.hora ? ' ' + esc(t.hora) : '') : '';
-    return itemHTML({sheet:'Tarefas', id:t.id, cls:t.prioridade, done:t.status === 'feito', check:`toggleTarefa('${t.id}')`, lp:`editTarefa('${t.id}')`, title:t.titulo,
+    return itemHTML({sheet:'Tarefas', id:t.id, cls:t.prioridade, done:t.status === 'feito', tap:`verTarefa('${t.id}')`, lp:`editTarefa('${t.id}')`, sw:`toggleTarefa('${t.id}')`, title:t.titulo,
       sub:[PRIO[t.prioridade] || '', quando, t.data_limite && t.hora ? avResumo(av) : '', legado].filter(Boolean).join(' · ')});
-  }).join('') || '<li class="empty">Nenhuma tarefa. Toque em + para adicionar.</li>'}</ul>
+  }).join('') || `<li class="empty">${feitas ? 'Nenhuma tarefa concluída.' : 'Nenhuma tarefa pendente. Toque em + para adicionar.'}</li>`}</ul>
   <button class="fab" onclick="formTarefa(null)" aria-label="Nova tarefa">+</button>`;
 }
 const toggleTarefa = id => patch('Tarefas', id, {status:S.Tarefas.find(x => x.id === id).status === 'feito' ? 'pendente' : 'feito'});
@@ -220,9 +228,12 @@ const qty = (id, d) => patch('Compras', id, {quantidade:String(Math.max(1, qtyOf
 const toggleCompra = id => patch('Compras', id, {comprado:S.Compras.find(x => x.id === id).comprado === 'sim' ? 'nao' : 'sim'});
 const parseItens = txt => txt.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [item, q] = l.split(';'); return {item:item.trim(), quantidade:String(Math.max(1, parseInt(q) || 1))}; });
 
+const setCompras = v => { ui.compras = v; drawCompras(); };
+const normNome = x => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function drawCompras() {
-  const list = [...S.Compras].sort((a, b) => (a.comprado === 'sim') - (b.comprado === 'sim'));
-  const bought = list.filter(i => i.comprado === 'sim').length;
+  const comprados = ui.compras === 'comprados';
+  const nC = S.Compras.filter(i => i.comprado === 'sim').length, nP = S.Compras.length - nC;
+  const list = S.Compras.filter(i => (i.comprado === 'sim') === comprados).sort((a, b) => a.item.localeCompare(b.item));
   view.innerHTML = `
   <div class="add"><div class="row"><input id="c-item" placeholder="Item (ex.: arroz)" aria-label="Item" maxlength="80">
     <div class="stepper"><button onclick="addQty(-1)" aria-label="Diminuir">−</button><span id="c-q">${ui.cqtd}</span><button onclick="addQty(1)" aria-label="Aumentar">+</button></div></div>
@@ -230,18 +241,26 @@ function drawCompras() {
   <div class="tabs"><button class="chip ${ui.panel ? 'on' : ''}" onclick="ui.panel=!ui.panel;drawCompras()">📋 Listas prontas</button>
     <button class="chip" onclick="saveModelo()">💾 Salvar lista atual</button></div>
   ${ui.panel ? modelosHTML() : ''}
-  <div class="toolbar"><span>${list.length - bought} para comprar</span>${bought ? `<button class="link" id="c-clear">Limpar comprados (${bought})</button>` : ''}</div>
-  <p class="hint">Toque para marcar · segure para editar</p>
-  <ul class="list">${list.map(i => itemHTML({sheet:'Compras', id:i.id, done:i.comprado === 'sim', check:`toggleCompra('${i.id}')`, lp:`editCompra('${i.id}')`, title:i.item,
-    extra:`<div class="stepper"><button onclick="event.stopPropagation();qty('${i.id}',-1)" aria-label="Diminuir">−</button><span>${qtyOf(i)}</span><button onclick="event.stopPropagation();qty('${i.id}',1)" aria-label="Aumentar">+</button></div>`})).join('') || '<li class="empty">Lista vazia. Adicione o que falta em casa.</li>'}</ul>`;
+  ${tabsHTML([['comprar', `Para comprar (${nP})`], ['comprados', `Comprados (${nC})`]], ui.compras, 'setCompras')}
+  ${comprados && nC ? `<div class="toolbar"><button class="link" id="c-unbuy">↩ Devolver todos à lista</button><button class="link" id="c-clear">🗑 Limpar comprados</button></div>` : ''}
+  <p class="hint">Toque ou deslize o item para ${comprados ? 'devolver à lista' : 'marcar como comprado'} · segure para editar · deslize a tela para trocar de lista</p>
+  <ul class="list">${list.map(i => itemHTML({sheet:'Compras', id:i.id, done:i.comprado === 'sim', tap:`toggleCompra('${i.id}')`, lp:`editCompra('${i.id}')`, sw:`toggleCompra('${i.id}')`, title:i.item,
+    extra:`<div class="stepper"><button onclick="event.stopPropagation();qty('${i.id}',-1)" aria-label="Diminuir">−</button><span>${qtyOf(i)}</span><button onclick="event.stopPropagation();qty('${i.id}',1)" aria-label="Aumentar">+</button></div>`})).join('')
+    || `<li class="empty">${comprados ? 'Nenhum item comprado ainda.' : 'Lista vazia. Adicione o que falta em casa.'}</li>`}</ul>`;
   $('#c-add').onclick = addCompra; enter('#c-item', addCompra);
-  const clr = $('#c-clear');
-  if (clr) clr.onclick = () => run(async () => { await api('Compras', 'clear_bought'); S.Compras = S.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); });
+  const un = $('#c-unbuy'), clr = $('#c-clear');
+  if (un) un.onclick = () => run(async () => { await api('Compras', 'unbuy_all'); S.Compras.forEach(i => i.comprado = 'nao'); ui.compras = 'comprar'; drawCompras(); toast('Itens devolvidos à lista'); });
+  if (clr) clr.onclick = () => { if (!confirm('Excluir todos os itens comprados?')) return; run(async () => { await api('Compras', 'clear_bought'); S.Compras = S.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); }); };
 }
-const addQty = d => { ui.cqtd = Math.max(1, ui.cqtd + d); $('#c-q').textContent = ui.cqtd; };
 function addCompra() {
   const item = $('#c-item').value.trim(); if (!item) return $('#c-item').focus();
   const q = ui.cqtd; ui.cqtd = 1;
+  const ex = S.Compras.find(i => normNome(i.item) === normNome(item));
+  if (ex) { // não duplica: se já foi comprado, volta para a lista
+    if (ex.comprado === 'sim') { patch('Compras', ex.id, {comprado:'nao', quantidade:String(q)}); toast('Item voltou para a lista'); }
+    else { drawCompras(); toast('Esse item já está na lista'); }
+    return;
+  }
   create('Compras', {item, quantidade:String(q)}, () => $('#c-item')?.focus());
 }
 function modelosHTML() {
@@ -264,7 +283,12 @@ function saveModelo() {
 }
 function useModelo(id) {
   const m = S.Modelos.find(x => x.id === id); if (!m) return;
-  run(async () => { const rows = await api('Compras', 'add_many', {data:parseItens(m.itens)}); S.Compras.push(...rows); ui.panel = false; drawCompras(); toast(`${rows.length} itens adicionados`); });
+  run(async () => {
+    S.Compras = await api('Compras', 'merge_many', {data:parseItens(m.itens)});
+    const r = api.last.resumo || {};
+    ui.panel = false; ui.compras = 'comprar'; drawCompras();
+    toast(`${r.novos || 0} adicionados · ${r.devolvidos || 0} voltaram à lista · ${r.ja || 0} já estavam`);
+  });
 }
 
 /* ---------- AGENDA ---------- */
@@ -320,7 +344,7 @@ function filmeHTML(f) {
   const vis = f.assistido === 'sim', serie = f.tipo === 'Série';
   const sub = [f.genero, f.ano, f.nota ? '⭐ ' + f.nota : '', serie && f.temporadas ? f.temporadas + (f.temporadas == 1 ? ' temporada' : ' temporadas') : ''].filter(Boolean).map(esc).join(' · ');
   const trailer = f.trailer ? `<a href="${esc(/^https?:/i.test(f.trailer) ? f.trailer : 'https://' + f.trailer)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">▶ Trailer</a>` : '';
-  return `<li class="film ${vis ? 'done' : ''}" data-id="${f.id}" data-lp="editarFilme('${f.id}')" onclick="toggleFilme('${f.id}')">
+  return `<li class="film ${vis ? 'done' : ''}" data-lp="editarFilme('${f.id}')" data-sw="toggleFilme('${f.id}')" onclick="verFilme('${f.id}')">
     ${f.capa ? `<img class="thumb" src="${esc(f.capa)}" alt="">` : `<div class="thumb">${serie ? '📺' : '🎬'}</div>`}
     <div class="txt"><b>${esc(f.nome)}</b><small>${sub}</small>
       <div class="acts">${trailer}<button onclick="event.stopPropagation();remove('Filmes','${f.id}')" aria-label="Excluir">🗑</button></div></div></li>`;
@@ -332,7 +356,7 @@ function drawFilmes() {
   ${tabsHTML([['ver', 'Para assistir'], ['visto', 'Assistidos']], ui.filmes, 'setFilmes')}
   <div class="toolbar" style="margin-top:0"><span>Ordenar por</span></div>
   ${tabsHTML(ORDENS, ui.ordem, 'setOrdem')}
-  <p class="hint">Deslize para o lado ou toque para marcar como assistido · segure para editar</p>
+  <p class="hint">Deslize o filme para marcar como ${vistos ? 'não assistido' : 'assistido'} · toque para ver detalhes · segure para editar · deslize a tela para trocar de lista</p>
   <ul class="list" style="padding-bottom:80px">${list.map(filmeHTML).join('') || `<li class="empty">${vistos ? 'Nada assistido ainda.' : 'Nada na fila. Toque em + para adicionar.'}</li>`}</ul>
   <button class="fab" onclick="novoFilme()" aria-label="Adicionar filme ou série">+</button>`;
 }
@@ -406,11 +430,11 @@ function drawFilhos() {
     .sort((a, b) => (a.feito === 'sim') - (b.feito === 'sim') || (a.data || '9').localeCompare(b.data || '9') || (a.hora || '').localeCompare(b.hora || ''));
   view.innerHTML = `
   ${tabsHTML([['Todos', 'Todos'], ...CATS.map(c => [c, c])], ui.filhos, 'setFilhos')}
-  <p class="hint">Toque para marcar · segure para editar</p>
+  <p class="hint">Deslize o item para concluir · toque para ver detalhes · segure para editar</p>
   <ul class="list" style="padding-bottom:80px">${list.map(x => {
     const av = avDe(x);
     const quando = x.data ? fmtDate(x.data) + (x.hora ? ' ' + esc(x.hora) : '') : '';
-    return itemHTML({sheet:'Filhos', id:x.id, done:x.feito === 'sim', check:`toggleFilho('${x.id}')`, lp:`editFilho('${x.id}')`, title:x.titulo,
+    return itemHTML({sheet:'Filhos', id:x.id, done:x.feito === 'sim', tap:`verFilho('${x.id}')`, lp:`editFilho('${x.id}')`, sw:`toggleFilho('${x.id}')`, title:x.titulo,
       sub:[esc(x.categoria), quando, x.data && x.hora ? avResumo(av) : '', x.detalhe ? esc(x.detalhe) : ''].filter(Boolean).join(' · ')});
   }).join('') || '<li class="empty">Nada por aqui. Toque em + para adicionar.</li>'}</ul>
   <button class="fab" onclick="formFilho(null)" aria-label="Adicionar">+</button>`;
@@ -524,15 +548,43 @@ function editCompra(id) {
   };
 }
 
-/* ---------- segurar para editar · deslizar filme para marcar ---------- */
+/* ---------- detalhes (ao tocar) ---------- */
+function detalhes(titulo, linhas, editar, topo = '') {
+  openModal(`<h2 style="text-transform:none">${esc(titulo)}</h2>${topo}
+    ${linhas.filter(l => l[1]).map(([k, v]) => `<div><small style="color:var(--muted)">${k}</small><div>${v}</div></div>`).join('')}
+    <button class="primary" onclick="closeModal();${editar}">Editar</button><button class="chip" onclick="closeModal()">Fechar</button>`);
+}
+function verTarefa(id) {
+  const t = S.Tarefas.find(x => x.id === id); if (!t) return;
+  const av = avDe(t);
+  detalhes(t.titulo, [['Situação', t.status === 'feito' ? '✅ Concluída' : 'Pendente'], ['Prioridade', PRIO[t.prioridade] || ''],
+    ['Prazo', t.data_limite ? fmtDate(t.data_limite) + (t.hora ? ' às ' + esc(t.hora) : '') : ''], ['Lembretes e alarmes', t.data_limite && t.hora ? avResumo(av) : ''],
+    ['Lembrete (antigo)', !av.length && t.lembrete ? fmtDT(t.lembrete) : '']], `editTarefa('${id}')`);
+}
+function verFilho(id) {
+  const x = S.Filhos.find(i => i.id === id); if (!x) return;
+  const av = avDe(x);
+  detalhes(x.titulo, [['Situação', x.feito === 'sim' ? '✅ Concluído' : 'Pendente'], ['Categoria', esc(x.categoria)],
+    ['Quando', x.data ? fmtDate(x.data) + (x.hora ? ' às ' + esc(x.hora) : '') : ''], ['Lembretes e alarmes', x.data && x.hora ? avResumo(av) : ''], ['Detalhes', esc(x.detalhe)]], `editFilho('${id}')`);
+}
+function verFilme(id) {
+  const f = S.Filmes.find(x => x.id === id); if (!f) return;
+  const serie = f.tipo === 'Série';
+  const topo = f.capa ? `<img class="thumb" style="width:120px;height:180px;justify-self:center" src="${esc(f.capa)}" alt="">` : '';
+  const trailer = f.trailer ? `<a href="${esc(/^https?:/i.test(f.trailer) ? f.trailer : 'https://' + f.trailer)}" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">▶ Assistir ao trailer</a>` : '';
+  detalhes(f.nome, [['Situação', f.assistido === 'sim' ? '✅ Assistido' : 'Para assistir'], ['Tipo', serie ? 'Série' : 'Filme'], ['Gênero', esc(f.genero)], ['Ano', esc(f.ano)],
+    ['Nota IMDb', f.nota ? '⭐ ' + esc(f.nota) : ''], ['Temporadas', serie ? esc(f.temporadas) : ''], ['Trailer', trailer]], `editarFilme('${id}')`, topo);
+}
+
+/* ---------- segurar para editar · deslizar item · deslizar a tela ---------- */
 let lpTimer = null, lpFired = false, lpX = 0, lpY = 0, sw = null;
 view.addEventListener('pointerdown', e => {
   lpFired = false; clearTimeout(lpTimer); sw = null;
   if (e.target.closest('a,button,input,select')) return;
-  const el = e.target.closest('[data-lp]'); if (!el) return;
   lpX = e.clientX; lpY = e.clientY;
-  lpTimer = setTimeout(() => { sw = null; lpFired = true; navigator.vibrate?.(30); new Function(el.dataset.lp)(); }, 500);
-  const f = e.target.closest('.film'); if (f) sw = {el:f, id:f.dataset.id, dx:0};
+  const lp = e.target.closest('[data-lp]'), sd = e.target.closest('[data-sw]');
+  if (lp) lpTimer = setTimeout(() => { sw = null; lpFired = true; navigator.vibrate?.(30); new Function(lp.dataset.lp)(); }, 500);
+  if (sd) sw = {el:sd, code:sd.dataset.sw, dx:0};
 });
 view.addEventListener('pointermove', e => {
   if (Math.abs(e.clientX - lpX) > 10 || Math.abs(e.clientY - lpY) > 10) clearTimeout(lpTimer);
@@ -545,13 +597,33 @@ view.addEventListener('pointermove', e => {
 const endPress = () => {
   clearTimeout(lpTimer);
   if (!sw) return;
-  const {el, id, dx} = sw; sw = null;
+  const {el, code, dx} = sw; sw = null;
   if (Math.abs(dx) > 12) lpFired = true; // arrastar não conta como toque
-  if (Math.abs(dx) > 90) toggleFilme(id); else { el.style.transform = ''; el.style.opacity = ''; }
+  if (Math.abs(dx) > 90) new Function(code)(); else { el.style.transform = ''; el.style.opacity = ''; }
 };
 ['pointerup', 'pointercancel'].forEach(t => view.addEventListener(t, endPress));
 view.addEventListener('contextmenu', e => { if (e.target.closest('[data-lp]')) e.preventDefault(); });
 view.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.preventDefault(); lpFired = false; } }, true);
+
+// deslizar em qualquer outro lugar da tela troca entre as listas (para assistir/assistidos, pendentes/concluídas, comprar/comprados)
+let pg = null;
+document.addEventListener('pointerdown', e => {
+  pg = null;
+  if (!['filmes', 'tarefas', 'compras'].includes(current) || modalEl.firstChild) return;
+  if (e.target.closest('[data-sw],a,button,input,select,textarea,.add')) return;
+  pg = {x:e.clientX, y:e.clientY};
+});
+document.addEventListener('pointerup', e => {
+  if (!pg) return;
+  const dx = e.clientX - pg.x, dy = e.clientY - pg.y; pg = null;
+  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) pageSwipe(dx < 0 ? 1 : -1);
+});
+document.addEventListener('pointercancel', () => { pg = null; });
+function pageSwipe(dir) {
+  if (current === 'filmes') setFilmes(dir > 0 ? 'visto' : 'ver');
+  else if (current === 'tarefas') setTarefas(dir > 0 ? 'feito' : 'pend');
+  else if (current === 'compras') setCompras(dir > 0 ? 'comprados' : 'comprar');
+}
 
 render();
 </script>
