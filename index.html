@@ -114,7 +114,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pad2 = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'}, PRIO_ORDER = {alta:0, media:1, baixa:2};
-const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[]};
+const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[], Aquario:[], AquarioPlano:[]};
 const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos', tarefas:'pend', compras:'comprar'};
 const cal = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:iso(new Date())};
 let current = 'home';
@@ -136,15 +136,15 @@ const draw = () => { dirty = false; PAGES[current]?.d(); PAGES[current]?.s.forEa
 const modalEl = $('#modal');
 function openModal(html) { modalEl.innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`; }
 function closeModal() { modalEl.innerHTML = ''; }
-function create(sheet, data, after) { run(async () => { const r = await api(sheet, 'add', {data:{...data, origem:'web'}}); S[sheet].push(r); draw(); after && after(r); }); }
+function create(sheet, data, after) { run(async () => { const r = await api(sheet, 'add', {data:{...data, origem:'web'}}); S[sheet].push(r); if (sheet === 'Aquario') S.AquarioPlano = await api('AquarioPlano', 'list'); draw(); after && after(r); }); }
 function patch(sheet, id, data) {
   const it = S[sheet].find(x => x.id === id); if (!it) return;
   Object.assign(it, data); draw();
-  run(async () => { Object.assign(it, await api(sheet, 'update', {id, data})); draw(); });
+  run(async () => { Object.assign(it, await api(sheet, 'update', {id, data})); if (sheet === 'Aquario') S.AquarioPlano = await api('AquarioPlano', 'list'); draw(); });
 }
 function remove(sheet, id) {
   if (!confirm('Excluir este item?')) return;
-  run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); draw(); });
+  run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); if (sheet === 'Aquario') S.AquarioPlano = await api('AquarioPlano', 'list'); draw(); });
 }
 function itemHTML({cls = '', done, tap = '', lp = '', sw = '', title, sub, extra = '', sheet, id}) {
   return `<li class="item ${cls} ${done ? 'done' : ''}" ${tap ? `onclick="${tap}"` : ''} ${lp ? `data-lp="${lp}"` : ''} ${sw ? `data-sw="${sw}"` : ''}>
@@ -159,13 +159,14 @@ const enter = (id, fn) => { const el = $(id); if (el) el.onkeydown = e => { if (
 /* ---------- navegação ---------- */
 const TILES = [
   ['escala','escala','Escala de serviço','Abrir o app da escala','#1d4ed8','#dbe6ff'], ['agenda','agenda','Agenda','Calendário e compromissos','#16a34a','#d8f5e3'],
-  ['compras','compras','Compras','Lista do mercado','#7c3aed','#ece3ff'], ['tarefas','tarefas','Tarefas','Afazeres da casa','#dc2626','#fde0e0'],
-  ['filhos','filhos','Filhos','Tudo sobre as crianças','#d97706','#fdeccb'], ['filmes','filmes','Filmes e séries','Para assistir','#0891b2','#d3f1f8']];
+  ['filhos','filhos','Filhos','Tudo sobre as crianças','#d97706','#fdeccb'], ['compras','compras','Compras','Lista do mercado','#7c3aed','#ece3ff'],
+  ['tarefas','tarefas','Tarefas','Afazeres da casa','#dc2626','#fde0e0'], ['filmes','filmes','Filmes e séries','Para assistir','#0891b2','#d3f1f8'],
+  ['aquario','aquario','Aquário','Cuidados e lembretes','#0e7490','#d2f3fa']];
 const COLOR = Object.fromEntries(TILES.map(t => [t[0], t[4]]));
 function paint(c) { document.documentElement.style.setProperty('--accent', c); }
 const PAGES = {
   tarefas:{t:'Tarefas', s:['Tarefas'], d:drawTarefas}, compras:{t:'Compras', s:['Compras','Modelos'], d:drawCompras},
-  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}};
+  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}, aquario:{t:'Aquário', s:['Aquario', 'AquarioPlano'], d:drawAquario}};
 const go = n => { location.hash = n === 'home' ? '' : n; };
 window.addEventListener('hashchange', render);
 backBtn.onclick = () => go('home');
@@ -296,13 +297,22 @@ function useModelo(id) {
 function calNav(d) { cal.m += d; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } drawAgenda(); }
 function selDay(k) { cal.sel = k; drawAgenda(); }
 const dayLabel = k => new Date(k + 'T00:00').toLocaleDateString('pt-BR', {weekday:'long', day:'numeric', month:'long'});
+function ocorre(e, k) { // o compromisso acontece neste dia? (k = aaaa-mm-dd; considera repetição semanal e mensal)
+  if (!e.data) return false;
+  if (e.repete !== 'semana' && e.repete !== 'mes') return e.data === k;
+  if (k < e.data) return false;
+  const [y, m, d] = k.split('-').map(Number), [y0, m0, d0] = e.data.split('-').map(Number);
+  if (e.repete === 'semana') return new Date(y, m - 1, d).getDay() === new Date(y0, m0 - 1, d0).getDay();
+  const ultimo = new Date(y, m, 0).getDate();
+  return d === d0 || (d0 > ultimo && d === ultimo);
+}
 function drawAgenda() {
   const pad = new Date(cal.y, cal.m, 1).getDay(), days = new Date(cal.y, cal.m + 1, 0).getDate();
   const has = new Set(S.Agenda.map(e => e.data)), today = iso(new Date());
   let cells = ['D','S','T','Q','Q','S','S'].map(w => `<span class="wd">${w}</span>`).join('') + '<span></span>'.repeat(pad);
   for (let d = 1; d <= days; d++) { const k = `${cal.y}-${pad2(cal.m + 1)}-${pad2(d)}`;
-    cells += `<button class="day ${k === today ? 'today' : ''} ${k === cal.sel ? 'sel' : ''}" data-k="${k}" aria-label="${d}">${d}${has.has(k) ? '<i></i>' : ''}</button>`; }
-  const evs = S.Agenda.filter(e => e.data === cal.sel).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
+    cells += `<button class="day ${k === today ? 'today' : ''} ${k === cal.sel ? 'sel' : ''}" data-k="${k}" aria-label="${d}">${d}${S.Agenda.some(e => ocorre(e, k)) ? '<i></i>' : ''}</button>`; }
+  const evs = S.Agenda.filter(e => ocorre(e, cal.sel)).sort((a, b) => (a.hora || '').localeCompare(b.hora || ''));
   view.innerHTML = `
   <div class="cal-head"><button class="icon-btn" onclick="calNav(-1)" aria-label="Mês anterior">‹</button>
     <span>${new Date(cal.y, cal.m, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}</span>
@@ -311,7 +321,7 @@ function drawAgenda() {
   <p class="hint">Segure um dia para adicionar · segure um compromisso para editar</p>
   <div class="toolbar"><b style="text-transform:capitalize;color:var(--ink)">${dayLabel(cal.sel)}</b></div>
   <ul class="list">${evs.map(e => { const av = avDe(e); return `<li class="item" data-lp="editEvento('${e.id}')"><div class="txt"><b>${esc(e.titulo)}</b>
-    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.hora && av.length ? ' · ' + avResumo(av) : ''}</small></div>
+    <small>${e.hora ? '🕒 ' + esc(e.hora) : 'Dia inteiro'}${e.hora && av.length ? ' · ' + avResumo(av) : ''}${e.repete ? ' · 🔁 ' + (e.repete === 'semana' ? 'Toda semana' : 'Todo mês') : ''}</small></div>
     <button class="del" onclick="remove('Agenda','${e.id}')" aria-label="Excluir">🗑</button></li>`; }).join('') || '<li class="empty">Nada marcado para este dia.</li>'}</ul>`;
   view.querySelectorAll('.day').forEach(btn => {
     const k = btn.dataset.k; let timer = null, fired = false;
@@ -506,12 +516,13 @@ function formEvento(e, k) {
   openModal(`<h2 style="text-transform:none">${e ? 'Editar compromisso' : 'Novo compromisso · ' + dayLabel(dia)}</h2>
     <input id="a-titulo" value="${esc(v.titulo || '')}" placeholder="Compromisso" aria-label="Compromisso" maxlength="120">
     <div class="row"><label class="f">Data<input id="a-data" type="date" value="${esc(dia)}"></label><label class="f">Hora (opcional)<input id="a-hora" type="time" value="${esc(v.hora || '')}"></label></div>
+    <label class="f">Repetir${selHTML('a-repete', [['', 'Não repete'], ['semana', 'Toda semana (mesmo dia da semana)'], ['mes', 'Todo mês (mesma data)']], v.repete || '')}</label>
     ${avBox()}${botoes(e ? 'Salvar alterações' : 'Adicionar', 'a-save')}`);
   drawAv();
   $('#a-save').onclick = () => {
     const titulo = $('#a-titulo').value.trim(), data = $('#a-data').value; if (!titulo || !data) return;
     const hora = $('#a-hora').value;
-    const campos = {titulo, data, hora, avisos:hora ? avStr(avTmp) : '', aviso:'', alarme:''};
+    const campos = {titulo, data, hora, avisos:hora ? avStr(avTmp) : '', aviso:'', alarme:'', repete:$('#a-repete').value};
     closeModal();
     const [y, m] = data.split('-'); cal.y = +y; cal.m = +m - 1; cal.sel = data;
     if (e) patch('Agenda', e.id, campos); else create('Agenda', campos, () => toast('Compromisso salvo'));
@@ -546,6 +557,84 @@ function editCompra(id) {
     const item = $('#e-item').value.trim(); if (!item) return $('#e-item').focus();
     const q = String(Math.max(1, parseInt($('#e-qtd').value) || 1)); closeModal();
     patch('Compras', id, {item, quantidade:q});
+  };
+}
+
+/* ---------- AQUÁRIO ---------- */
+const AQ_TIPOS = [['Fertilização', '🌱'], ['Poda', '✂️'], ['Troca do CO₂', '🫧'], ['Troca de água', '💧'], ['Limpeza do filtro', '🧽']];
+const aqEmoji = t => (AQ_TIPOS.find(x => x[0].toLowerCase() === String(t).toLowerCase()) || [0, '🐠'])[1];
+const aqPredef = t => AQ_TIPOS.find(x => x[0].toLowerCase() === String(t).toLowerCase());
+const diasTexto = d => d < 0 ? `atrasado há ${-d} ${-d === 1 ? 'dia' : 'dias'}` : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`;
+const fmtDataAno = x => x && x.length >= 10 ? `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}` : (x || '');
+function diasAte(data) { const [y, m, d] = data.split('-').map(Number); const h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - h) / 86400000); }
+
+function drawAquario() {
+  const planos = [...S.AquarioPlano].sort((a, b) => (a.proxima || '9').localeCompare(b.proxima || '9'));
+  const regs = [...S.Aquario].sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.criado_em || '').localeCompare(a.criado_em || ''));
+  view.innerHTML = `
+  <b>Registrar cuidado</b>
+  <div class="tabs" style="margin-top:8px">${AQ_TIPOS.map(([n, e]) => `<button class="chip" onclick="formRegistro(null,'${n}')">${e} ${n}</button>`).join('')}<button class="chip" onclick="formRegistro(null,'')">➕ Outro</button></div>
+  <b>Lembretes programados</b>
+  <ul class="list" style="margin:8px 0">${planos.map(p => {
+    const d = p.proxima ? diasAte(p.proxima) : null, av = avDe(p);
+    const cor = d === null ? '' : d < 0 ? 'alta' : d === 0 ? 'media' : 'baixa';
+    return `<li class="item ${cor}" data-lp="editarPlano('${p.id}')"><div class="txt"><b>${aqEmoji(p.tipo)} ${esc(p.tipo)}</b>
+      <small>a cada ${esc(p.dias)} dias · ${p.proxima ? 'próximo ' + fmtDate(p.proxima) + ' às ' + esc(p.hora || '09:00') + ' (' + diasTexto(d) + ')' : 'calculando…'}${av.length ? ' · ' + avResumo(av) : ''}</small></div>
+      <button class="chip" onclick="event.stopPropagation();fizHoje('${p.id}')">✓ Fiz hoje</button>
+      <button class="del" onclick="event.stopPropagation();remove('AquarioPlano','${p.id}')" aria-label="Excluir">🗑</button></li>`;
+  }).join('') || '<li class="empty">Nenhum lembrete programado ainda.</li>'}</ul>
+  <button class="chip" onclick="formPlano(null)">⏰ Programar lembrete</button>
+  <p class="hint">Segure um lembrete ou um registro para editar. O prazo conta a partir da última vez que você registrou o cuidado.</p>
+  <b>Histórico</b>
+  <ul class="list" style="margin-top:8px">${regs.map(r => itemHTML({sheet:'Aquario', id:r.id, lp:`editarRegistro('${r.id}')`, title:`${aqEmoji(r.tipo)} ${r.tipo}`,
+    sub:[fmtDataAno(r.data), esc(r.obs)].filter(Boolean).join(' · ')})).join('') || '<li class="empty">Nenhum cuidado registrado ainda. Use os botões acima.</li>'}</ul>`;
+}
+function fizHoje(id) {
+  const p = S.AquarioPlano.find(x => x.id === id); if (!p) return;
+  create('Aquario', {tipo:p.tipo, data:iso(new Date()), obs:''}, () => toast('Registrado! O próximo lembrete foi atualizado'));
+}
+const editarRegistro = id => formRegistro(S.Aquario.find(x => x.id === id), '');
+function formRegistro(r, pre) {
+  const tipo = r ? r.tipo : pre, pd = aqPredef(tipo), valor = pd ? pd[0] : 'Outro…';
+  openModal(`<h2 style="text-transform:none">${r ? 'Editar registro' : 'Registrar cuidado'}</h2>
+    <label class="f">Cuidado${selHTML('r-tipo', [...AQ_TIPOS.map(x => [x[0], x[0]]), ['Outro…', 'Outro…']], valor)}</label>
+    <input id="r-outro" placeholder="Nome do cuidado" value="${esc(pd ? '' : tipo)}" maxlength="60" ${valor === 'Outro…' ? '' : 'hidden'}>
+    <label class="f">Data<input id="r-data" type="date" value="${esc(r ? r.data : iso(new Date()))}"></label>
+    <input id="r-obs" placeholder="Observação (opcional)" value="${esc(r ? r.obs : '')}" maxlength="200">
+    ${botoes(r ? 'Salvar alterações' : 'Salvar', 'r-save')}`);
+  $('#r-tipo').onchange = () => { $('#r-outro').hidden = $('#r-tipo').value !== 'Outro…'; };
+  $('#r-save').onclick = () => {
+    const t = ($('#r-tipo').value === 'Outro…' ? $('#r-outro').value : $('#r-tipo').value).trim();
+    if (!t) return toast('Informe o nome do cuidado');
+    const campos = {tipo:t, data:$('#r-data').value, obs:$('#r-obs').value.trim()};
+    closeModal();
+    if (r) patch('Aquario', r.id, campos); else create('Aquario', campos);
+  };
+}
+const editarPlano = id => formPlano(S.AquarioPlano.find(x => x.id === id));
+function formPlano(p) {
+  avTmp = p ? avDe(p) : [{t:'n', m:0}];
+  const pd = p ? aqPredef(p.tipo) : AQ_TIPOS[0], valor = pd ? pd[0] : 'Outro…';
+  const dias = p ? String(p.dias) : '7', dd = ['7', '14', '30'].includes(dias) ? dias : 'x';
+  openModal(`<h2 style="text-transform:none">${p ? 'Editar lembrete' : 'Programar lembrete'}</h2>
+    <label class="f">Cuidado${selHTML('p-tipo', [...AQ_TIPOS.map(x => [x[0], x[0]]), ['Outro…', 'Outro…']], valor)}</label>
+    <input id="p-outro" placeholder="Nome do cuidado" value="${esc(pd ? '' : p.tipo)}" maxlength="60" ${valor === 'Outro…' ? '' : 'hidden'}>
+    <label class="f">Repetir a cada${selHTML('p-dias', [['7', '7 dias'], ['14', '14 dias'], ['30', '30 dias'], ['x', 'Outro…']], dd)}</label>
+    <input id="p-diasx" type="number" min="1" inputmode="numeric" placeholder="Quantidade de dias" value="${dd === 'x' ? esc(dias) : ''}" ${dd === 'x' ? '' : 'hidden'}>
+    <label class="f">Avisar às<input id="p-hora" type="time" value="${esc(p && p.hora ? p.hora : '09:00')}"></label>
+    ${avBox()}${botoes(p ? 'Salvar alterações' : 'Programar', 'p-save')}`);
+  drawAv();
+  $('#p-tipo').onchange = () => { $('#p-outro').hidden = $('#p-tipo').value !== 'Outro…'; };
+  $('#p-dias').onchange = () => { $('#p-diasx').hidden = $('#p-dias').value !== 'x'; };
+  $('#p-save').onclick = () => {
+    const t = ($('#p-tipo').value === 'Outro…' ? $('#p-outro').value : $('#p-tipo').value).trim();
+    const n = parseInt($('#p-dias').value === 'x' ? $('#p-diasx').value : $('#p-dias').value) || 0;
+    if (!t) return toast('Informe o nome do cuidado');
+    if (n <= 0) return toast('Informe a quantidade de dias');
+    if (!p && S.AquarioPlano.some(x => normNome(x.tipo) === normNome(t))) return toast('Já existe um lembrete para esse cuidado. Segure-o para editar.');
+    const campos = {tipo:t, dias:String(n), hora:$('#p-hora').value || '09:00', avisos:avStr(avTmp)};
+    closeModal();
+    if (p) patch('AquarioPlano', p.id, campos); else create('AquarioPlano', campos, () => toast('Lembrete programado'));
   };
 }
 
