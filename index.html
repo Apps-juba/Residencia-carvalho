@@ -62,6 +62,7 @@ label.f{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1;min-widt
 .day{aspect-ratio:1;border-radius:10px;background:var(--card);border:1px solid var(--line);position:relative;font-size:.95rem}
 .day.today{border-color:var(--accent);font-weight:700}
 .day.sel{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.day i.ok{background:#16a34a}.day i.late{background:#dc2626}
 .day i{position:absolute;bottom:5px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--media)}
 .day.sel i{background:var(--accent-ink)}
 /* modal, botão + e filmes */
@@ -114,17 +115,24 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pad2 = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'}, PRIO_ORDER = {alta:0, media:1, baixa:2};
-const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[], Aquario:[], AquarioPlano:[]};
-const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos', tarefas:'pend', compras:'comprar'};
+const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[], Aquario:[], AquarioPlano:[], Contas:[]};
+const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos', tarefas:'pend', compras:'comprar', contas:'pend'};
 const cal = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:iso(new Date())};
 let current = 'home';
 
-async function api(sheet, action, extra = {}) {
-  const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:API_KEY, sheet, action, ...extra})});
-  const j = await res.json();
-  if (!j.ok) throw new Error(j.error || 'Erro na API');
-  api.last = j;
-  return j.data;
+async function api(sheet, action, extra = {}, tentativa = 0) {
+  try {
+    const res = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({key:API_KEY, sheet, action, ...extra})});
+    const txt = await res.text();
+    let j; try { j = JSON.parse(txt); } catch { throw new Error('O servidor devolveu uma resposta inesperada. Confira a implantação do Apps Script.'); }
+    if (!j.ok) throw new Error(j.error || 'Erro na API');
+    api.last = j;
+    return j.data;
+  } catch (e) {
+    // leitura pode ser repetida com segurança; gravação não (evita duplicar itens)
+    if (action === 'list' && tentativa < 1) { await new Promise(r => setTimeout(r, 1500)); return api(sheet, action, extra, 1); }
+    throw e;
+  }
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 3000); }
 async function run(fn) { try { await fn(); } catch (e) { toast('Falha: ' + e.message); } }
@@ -159,14 +167,14 @@ const enter = (id, fn) => { const el = $(id); if (el) el.onkeydown = e => { if (
 /* ---------- navegação ---------- */
 const TILES = [
   ['escala','escala','Escala de serviço','Abrir o app da escala','#1d4ed8','#dbe6ff'], ['agenda','agenda','Agenda','Calendário e compromissos','#16a34a','#d8f5e3'],
-  ['filhos','filhos','Filhos','Tudo sobre as crianças','#d97706','#fdeccb'], ['compras','compras','Compras','Lista do mercado','#7c3aed','#ece3ff'],
-  ['tarefas','tarefas','Tarefas','Afazeres da casa','#dc2626','#fde0e0'], ['filmes','filmes','Filmes e séries','Para assistir','#0891b2','#d3f1f8'],
-  ['aquario','aquario','Aquário','Cuidados e lembretes','#0e7490','#d2f3fa']];
+  ['filhos','filhos','Filhos','Tudo sobre as crianças','#d97706','#fdeccb'], ['compras','compras','A comprar','Itens que preciso comprar','#7c3aed','#ece3ff'],
+  ['contas','contas','Contas','Vencimentos do mês','#4f46e5','#e0e0ff'], ['tarefas','tarefas','Tarefas','Afazeres da casa','#dc2626','#fde0e0'],
+  ['filmes','filmes','Filmes e séries','Para assistir','#0891b2','#d3f1f8'], ['aquario','aquario','Aquário','Cuidados e lembretes','#0e7490','#d2f3fa']];
 const COLOR = Object.fromEntries(TILES.map(t => [t[0], t[4]]));
 function paint(c) { document.documentElement.style.setProperty('--accent', c); }
 const PAGES = {
-  tarefas:{t:'Tarefas', s:['Tarefas'], d:drawTarefas}, compras:{t:'Compras', s:['Compras','Modelos'], d:drawCompras},
-  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}, aquario:{t:'Aquário', s:['Aquario', 'AquarioPlano'], d:drawAquario}};
+  tarefas:{t:'Tarefas', s:['Tarefas'], d:drawTarefas}, compras:{t:'Itens a comprar', s:['Compras'], d:drawCompras},
+  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}, aquario:{t:'Aquário', s:['Aquario', 'AquarioPlano'], d:drawAquario}, contas:{t:'Contas', s:['Contas'], d:drawContas}};
 const go = n => { location.hash = n === 'home' ? '' : n; };
 window.addEventListener('hashchange', render);
 backBtn.onclick = () => go('home');
@@ -224,73 +232,50 @@ function drawTarefas() {
 }
 const toggleTarefa = id => patch('Tarefas', id, {status:S.Tarefas.find(x => x.id === id).status === 'feito' ? 'pendente' : 'feito'});
 
-/* ---------- COMPRAS ---------- */
-const qtyOf = i => Math.max(1, parseInt(i.quantidade) || 1);
-const qty = (id, d) => patch('Compras', id, {quantidade:String(Math.max(1, qtyOf(S.Compras.find(x => x.id === id)) + d))});
-const toggleCompra = id => patch('Compras', id, {comprado:S.Compras.find(x => x.id === id).comprado === 'sim' ? 'nao' : 'sim'});
-const parseItens = txt => txt.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [item, q] = l.split(';'); return {item:item.trim(), quantidade:String(Math.max(1, parseInt(q) || 1))}; });
-
-const setCompras = v => { ui.compras = v; drawCompras(); };
+/* ---------- A COMPRAR (itens que preciso comprar) ---------- */
+const moeda = v => { const n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? '' : n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'}); };
+const valorNum = v => parseFloat(String(v || '').replace(',', '.')) || 0;
 const normNome = x => String(x || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const setCompras = v => { ui.compras = v; drawCompras(); };
+const toggleCompra = id => patch('Compras', id, {comprado:S.Compras.find(x => x.id === id).comprado === 'sim' ? 'nao' : 'sim'});
 function drawCompras() {
   const comprados = ui.compras === 'comprados';
   const nC = S.Compras.filter(i => i.comprado === 'sim').length, nP = S.Compras.length - nC;
-  const list = S.Compras.filter(i => (i.comprado === 'sim') === comprados).sort((a, b) => a.item.localeCompare(b.item));
+  const list = S.Compras.filter(i => (i.comprado === 'sim') === comprados)
+    .sort((a, b) => (PRIO_ORDER[a.prioridade] ?? 9) - (PRIO_ORDER[b.prioridade] ?? 9) || a.item.localeCompare(b.item));
+  const total = S.Compras.filter(i => i.comprado !== 'sim').reduce((t, i) => t + valorNum(i.valor), 0);
   view.innerHTML = `
-  <div class="add"><div class="row"><input id="c-item" placeholder="Item (ex.: arroz)" aria-label="Item" maxlength="80">
-    <div class="stepper"><button onclick="addQty(-1)" aria-label="Diminuir">−</button><span id="c-q">${ui.cqtd}</span><button onclick="addQty(1)" aria-label="Aumentar">+</button></div></div>
-    <button class="primary" id="c-add">Adicionar à lista</button></div>
-  <div class="tabs"><button class="chip ${ui.panel ? 'on' : ''}" onclick="ui.panel=!ui.panel;drawCompras()">📋 Listas prontas</button>
-    <button class="chip" onclick="saveModelo()">💾 Salvar lista atual</button></div>
-  ${ui.panel ? modelosHTML() : ''}
-  ${tabsHTML([['comprar', `Para comprar (${nP})`], ['comprados', `Comprados (${nC})`]], ui.compras, 'setCompras')}
-  ${comprados && nC ? `<div class="toolbar"><button class="link" id="c-unbuy">↩ Devolver todos à lista</button><button class="link" id="c-clear">🗑 Limpar comprados</button></div>` : ''}
-  <p class="hint">Toque ou deslize o item para ${comprados ? 'devolver à lista' : 'marcar como comprado'} · segure para editar · deslize a tela para trocar de lista</p>
-  <ul class="list">${list.map(i => itemHTML({sheet:'Compras', id:i.id, done:i.comprado === 'sim', tap:`toggleCompra('${i.id}')`, lp:`editCompra('${i.id}')`, sw:`toggleCompra('${i.id}')`, title:i.item,
-    extra:`<div class="stepper"><button onclick="event.stopPropagation();qty('${i.id}',-1)" aria-label="Diminuir">−</button><span>${qtyOf(i)}</span><button onclick="event.stopPropagation();qty('${i.id}',1)" aria-label="Aumentar">+</button></div>`})).join('')
-    || `<li class="empty">${comprados ? 'Nenhum item comprado ainda.' : 'Lista vazia. Adicione o que falta em casa.'}</li>`}</ul>`;
-  $('#c-add').onclick = addCompra; enter('#c-item', addCompra);
-  const un = $('#c-unbuy'), clr = $('#c-clear');
-  if (un) un.onclick = () => run(async () => { await api('Compras', 'unbuy_all'); S.Compras.forEach(i => i.comprado = 'nao'); ui.compras = 'comprar'; drawCompras(); toast('Itens devolvidos à lista'); });
+  ${tabsHTML([['comprar', `Ainda não comprei (${nP})`], ['comprados', `Comprados (${nC})`]], ui.compras, 'setCompras')}
+  ${!comprados && total > 0 ? `<div class="toolbar"><span>Total estimado: <b>${moeda(total)}</b></span></div>` : ''}
+  ${comprados && nC ? `<div class="toolbar"><button class="link" id="c-clear">🗑 Limpar comprados</button></div>` : ''}
+  <p class="hint">Deslize o item para ${comprados ? 'voltar para a lista' : 'marcar como comprado'} · toque para ver detalhes · segure para editar · deslize a tela para trocar de lista</p>
+  <ul class="list" style="padding-bottom:80px">${list.map(i => itemHTML({sheet:'Compras', id:i.id, cls:i.prioridade, done:i.comprado === 'sim', tap:`verCompra('${i.id}')`, lp:`editCompra('${i.id}')`, sw:`toggleCompra('${i.id}')`, title:i.item,
+    sub:[PRIO[i.prioridade] || '', moeda(i.valor), i.obs ? esc(i.obs) : ''].filter(Boolean).join(' · ')})).join('')
+    || `<li class="empty">${comprados ? 'Nenhum item comprado ainda.' : 'Nada para comprar. Toque em + para adicionar.'}</li>`}</ul>
+  <button class="fab" onclick="formCompra(null)" aria-label="Novo item">+</button>`;
+  const clr = $('#c-clear');
   if (clr) clr.onclick = () => { if (!confirm('Excluir todos os itens comprados?')) return; run(async () => { await api('Compras', 'clear_bought'); S.Compras = S.Compras.filter(i => i.comprado !== 'sim'); drawCompras(); }); };
 }
-function addCompra() {
-  const item = $('#c-item').value.trim(); if (!item) return $('#c-item').focus();
-  const q = ui.cqtd; ui.cqtd = 1;
-  const ex = S.Compras.find(i => normNome(i.item) === normNome(item));
-  if (ex) { // não duplica: se já foi comprado, volta para a lista
-    if (ex.comprado === 'sim') { patch('Compras', ex.id, {comprado:'nao', quantidade:String(q)}); toast('Item voltou para a lista'); }
-    else { drawCompras(); toast('Esse item já está na lista'); }
-    return;
-  }
-  create('Compras', {item, quantidade:String(q)}, () => $('#c-item')?.focus());
+function verCompra(id) {
+  const i = S.Compras.find(x => x.id === id); if (!i) return;
+  detalhes(i.item, [['Situação', i.comprado === 'sim' ? '✅ Comprado' : 'Ainda não comprei'], ['Prioridade', PRIO[i.prioridade] || ''],
+    ['Valor estimado', moeda(i.valor)], ['Observação', esc(i.obs)]], `editCompra('${id}')`);
 }
-function modelosHTML() {
-  return `<div class="add"><b>Listas prontas</b>
-  ${S.Modelos.map(m => `<div class="item"><div class="txt"><b>${esc(m.nome)}</b><small>${parseItens(m.itens).length} itens</small></div>
-    <button class="chip" onclick="useModelo('${m.id}')">Adicionar</button><button class="del" onclick="remove('Modelos','${m.id}')" aria-label="Excluir">🗑</button></div>`).join('') || '<div class="empty">Nenhuma lista pronta ainda.</div>'}
-  <b>Nova lista pronta</b><input id="m-nome" placeholder="Nome (ex.: Compra do mês)" maxlength="60">
-  <textarea id="m-itens" rows="5" placeholder="Um item por linha. Quantidade após ponto e vírgula:&#10;arroz;2&#10;leite;6"></textarea>
-  <button class="primary" onclick="addModelo()">Criar lista pronta</button></div>`;
-}
-function addModelo() {
-  const nome = $('#m-nome').value.trim(), itens = parseItens($('#m-itens').value);
-  if (!nome || !itens.length) return toast('Informe o nome e ao menos um item');
-  create('Modelos', {nome, itens:itens.map(i => `${i.item};${i.quantidade}`).join('\n')});
-}
-function saveModelo() {
-  const itens = S.Compras.filter(i => i.comprado !== 'sim'); if (!itens.length) return toast('A lista está vazia');
-  const nome = prompt('Nome da lista pronta:'); if (!nome) return;
-  create('Modelos', {nome:nome.trim(), itens:itens.map(i => `${i.item};${qtyOf(i)}`).join('\n')}, () => toast('Lista pronta salva'));
-}
-function useModelo(id) {
-  const m = S.Modelos.find(x => x.id === id); if (!m) return;
-  run(async () => {
-    S.Compras = await api('Compras', 'merge_many', {data:parseItens(m.itens)});
-    const r = api.last.resumo || {};
-    ui.panel = false; ui.compras = 'comprar'; drawCompras();
-    toast(`${r.novos || 0} adicionados · ${r.devolvidos || 0} voltaram à lista · ${r.ja || 0} já estavam`);
-  });
+const editCompra = id => formCompra(S.Compras.find(x => x.id === id));
+function formCompra(c) {
+  const v = c || {};
+  openModal(`<h2 style="text-transform:none">${c ? 'Editar item' : 'Novo item'}</h2>
+    <input id="c-item" value="${esc(v.item || '')}" placeholder="O que preciso comprar" aria-label="Item" maxlength="100">
+    <input id="c-obs" value="${esc(v.obs || '')}" placeholder="Observação (loja, modelo, link...)" aria-label="Observação" maxlength="300">
+    <div class="row"><label class="f">Valor estimado (opcional)<input id="c-valor" inputmode="decimal" value="${esc(v.valor || '')}" placeholder="0,00"></label>
+    <label class="f">Prioridade${selHTML('c-prio', [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], v.prioridade || 'media')}</label></div>
+    ${botoes(c ? 'Salvar alterações' : 'Adicionar', 'c-save')}`);
+  $('#c-save').onclick = () => {
+    const item = $('#c-item').value.trim(); if (!item) return $('#c-item').focus();
+    const campos = {item, obs:$('#c-obs').value.trim(), valor:$('#c-valor').value.trim().replace(',', '.'), prioridade:$('#c-prio').value};
+    closeModal();
+    if (c) patch('Compras', c.id, campos); else create('Compras', {...campos, quantidade:'1', comprado:'nao'});
+  };
 }
 
 /* ---------- AGENDA ---------- */
@@ -548,15 +533,87 @@ function formFilho(x) {
   };
 }
 
-function editCompra(id) {
-  const c = S.Compras.find(x => x.id === id); if (!c) return;
-  openModal(`<h2 style="text-transform:none">Editar item</h2>
-    <input id="e-item" value="${esc(c.item)}" maxlength="80" aria-label="Item">
-    <label class="f">Quantidade<input id="e-qtd" type="number" min="1" inputmode="numeric" value="${qtyOf(c)}"></label>${botoes('Salvar alterações', 'e-save')}`);
-  $('#e-save').onclick = () => {
-    const item = $('#e-item').value.trim(); if (!item) return $('#e-item').focus();
-    const q = String(Math.max(1, parseInt($('#e-qtd').value) || 1)); closeModal();
-    patch('Compras', id, {item, quantidade:q});
+/* ---------- CONTAS (mensais, com calendário) ---------- */
+const cont = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:null};
+const chaveMes = () => `${cont.y}-${pad2(cont.m + 1)}`;
+const setContas = v => { ui.contas = v; drawContas(); };
+function contNav(d) { cont.m += d; if (cont.m < 0) { cont.m = 11; cont.y--; } if (cont.m > 11) { cont.m = 0; cont.y++; } cont.sel = null; drawContas(); }
+function vencMes(c) { // dia do vencimento no mês exibido (ou null se a conta não vale neste mês)
+  const [y0, m0, d0] = String(c.data || '').split('-').map(Number); if (!y0) return null;
+  const ultimo = new Date(cont.y, cont.m + 1, 0).getDate();
+  const ini = y0 * 12 + (m0 - 1), atual = cont.y * 12 + cont.m;
+  if (c.repete === 'mes') return atual >= ini ? Math.min(d0, ultimo) : null;
+  return atual === ini ? d0 : null;
+}
+const pagoMes = c => String(c.pagas || '').split(',').map(x => x.trim()).includes(chaveMes());
+function drawContas() {
+  const hojeK = iso(new Date()), pagasAba = ui.contas === 'pagas';
+  const kDia = d => `${cont.y}-${pad2(cont.m + 1)}-${pad2(d)}`;
+  const doMes = S.Contas.map(c => ({c, dia:vencMes(c), pago:pagoMes(c)})).filter(x => x.dia !== null);
+  const pend = doMes.filter(x => !x.pago), pagas = doMes.filter(x => x.pago);
+  const soma = l => l.reduce((t, x) => t + valorNum(x.c.valor), 0);
+  const pad = new Date(cont.y, cont.m, 1).getDay(), dias = new Date(cont.y, cont.m + 1, 0).getDate();
+  let cells = ['D','S','T','Q','Q','S','S'].map(w => `<span class="wd">${w}</span>`).join('') + '<span></span>'.repeat(pad);
+  for (let d = 1; d <= dias; d++) {
+    const its = doMes.filter(x => x.dia === d);
+    const cls = !its.length ? '' : its.every(x => x.pago) ? 'ok' : its.some(x => !x.pago && kDia(d) < hojeK) ? 'late' : '';
+    cells += `<button class="day ${kDia(d) === hojeK ? 'today' : ''} ${cont.sel === d ? 'sel' : ''}" data-d="${d}" aria-label="${d}">${d}${its.length ? `<i class="${cls}"></i>` : ''}</button>`;
+  }
+  const lista = (pagasAba ? pagas : pend).filter(x => cont.sel === null || x.dia === cont.sel).sort((a, b) => a.dia - b.dia || a.c.nome.localeCompare(b.c.nome));
+  view.innerHTML = `
+  <div class="cal-head"><button class="icon-btn" onclick="contNav(-1)" aria-label="Mês anterior">‹</button>
+    <span>${new Date(cont.y, cont.m, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}</span>
+    <button class="icon-btn" onclick="contNav(1)" aria-label="Próximo mês">›</button></div>
+  <div class="grid">${cells}</div>
+  <p class="hint">Toque em um dia para filtrar · segure um dia para adicionar uma conta</p>
+  <div class="toolbar"><span>Pendentes: <b>${moeda(soma(pend)) || 'R$ 0,00'}</b></span><span>Pagas: <b>${moeda(soma(pagas)) || 'R$ 0,00'}</b></span></div>
+  ${tabsHTML([['pend', `Pendentes (${pend.length})`], ['pagas', `Pagas (${pagas.length})`]], ui.contas, 'setContas')}
+  <p class="hint">Deslize a conta para marcar como ${pagasAba ? 'pendente' : 'paga'} · toque para ver detalhes · segure para editar · deslize a tela para trocar de lista</p>
+  ${cont.sel !== null ? `<p class="hint"><button class="link" onclick="cont.sel=null;drawContas()">Mostrando só o dia ${cont.sel} · ver o mês todo</button></p>` : ''}
+  <ul class="list" style="padding-bottom:80px">${lista.map(x => {
+    const atrasada = !x.pago && kDia(x.dia) < hojeK;
+    return itemHTML({sheet:'Contas', id:x.c.id, cls:atrasada ? 'alta' : '', done:x.pago, tap:`verConta('${x.c.id}')`, lp:`editConta('${x.c.id}')`, sw:`toggleConta('${x.c.id}')`, title:x.c.nome,
+      sub:[`dia ${x.dia}`, moeda(x.c.valor), x.c.repete === 'mes' ? '🔁 todo mês' : '', x.pago ? '✅ paga' : atrasada ? '⚠️ vencida' : ''].filter(Boolean).join(' · ')});
+  }).join('') || `<li class="empty">${pagasAba ? 'Nenhuma conta paga neste mês.' : 'Nenhuma conta pendente neste mês. Toque em + para adicionar.'}</li>`}</ul>
+  <button class="fab" onclick="formConta(null)" aria-label="Nova conta">+</button>`;
+  view.querySelectorAll('.day').forEach(btn => {
+    const d = +btn.dataset.d; let timer = null, fired = false;
+    btn.addEventListener('pointerdown', () => { fired = false; timer = setTimeout(() => { fired = true; navigator.vibrate?.(30); formConta(null, kDia(d)); }, 500); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, () => clearTimeout(timer)));
+    btn.addEventListener('click', () => { if (fired) { fired = false; return; } cont.sel = cont.sel === d ? null : d; drawContas(); });
+    btn.addEventListener('contextmenu', e => e.preventDefault());
+  });
+}
+function toggleConta(id) {
+  const c = S.Contas.find(x => x.id === id); if (!c) return;
+  const k = chaveMes(), l = String(c.pagas || '').split(',').map(x => x.trim()).filter(Boolean);
+  patch('Contas', id, {pagas:(l.includes(k) ? l.filter(x => x !== k) : [...l, k]).join(',')});
+}
+function verConta(id) {
+  const c = S.Contas.find(x => x.id === id); if (!c) return;
+  const av = avDe(c), d = vencMes(c);
+  detalhes(c.nome, [['Situação (' + new Date(cont.y, cont.m, 1).toLocaleDateString('pt-BR', {month:'long'}) + ')', pagoMes(c) ? '✅ Paga' : 'Pendente'], ['Valor', moeda(c.valor)],
+    ['Vencimento', d ? `dia ${d}` : fmtDataAno(c.data)], ['Repetição', c.repete === 'mes' ? 'Todo mês' : 'Não repete'], ['Lembretes e alarmes', avResumo(av)],
+    ['Próximo aviso', c.proxima ? fmtDataAno(c.proxima) + ' às ' + esc(c.hora || '09:00') : '']], `editConta('${id}')`);
+}
+const editConta = id => formConta(S.Contas.find(x => x.id === id), null);
+function formConta(c, dataPre) {
+  const v = c || {}; avTmp = c ? avDe(c) : [{t:'n', m:1440}]; // padrão: notificação 1 dia antes
+  const ultimo = new Date(cont.y, cont.m + 1, 0).getDate();
+  const dia = v.data || dataPre || `${cont.y}-${pad2(cont.m + 1)}-${pad2(Math.min(new Date().getDate(), ultimo))}`;
+  openModal(`<h2 style="text-transform:none">${c ? 'Editar conta' : 'Nova conta'}</h2>
+    <input id="k-nome" value="${esc(v.nome || '')}" placeholder="Conta (ex.: Luz, Internet)" aria-label="Conta" maxlength="80">
+    <label class="f">Valor (opcional)<input id="k-valor" inputmode="decimal" value="${esc(v.valor || '')}" placeholder="0,00"></label>
+    <div class="row"><label class="f">Vencimento<input id="k-data" type="date" value="${esc(dia)}"></label>
+    <label class="f">Repetir${selHTML('k-rep', [['mes', 'Todo mês'], ['', 'Não repete']], c ? (v.repete || '') : 'mes')}</label></div>
+    <label class="f">Avisar às<input id="k-hora" type="time" value="${esc(v.hora || '09:00')}"></label>
+    ${avBox()}${botoes(c ? 'Salvar alterações' : 'Adicionar', 'k-save')}`);
+  drawAv();
+  $('#k-save').onclick = () => {
+    const nome = $('#k-nome').value.trim(), data = $('#k-data').value; if (!nome) return $('#k-nome').focus(); if (!data) return;
+    const campos = {nome, valor:$('#k-valor').value.trim().replace(',', '.'), data, repete:$('#k-rep').value, hora:$('#k-hora').value || '09:00', avisos:avStr(avTmp)};
+    closeModal();
+    if (c) patch('Contas', c.id, campos); else create('Contas', {...campos, pagas:''});
   };
 }
 
@@ -699,7 +756,7 @@ view.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.prev
 let pg = null;
 document.addEventListener('pointerdown', e => {
   pg = null;
-  if (!['filmes', 'tarefas', 'compras'].includes(current) || modalEl.firstChild) return;
+  if (!['filmes', 'tarefas', 'compras', 'contas'].includes(current) || modalEl.firstChild) return;
   if (e.target.closest('[data-sw],a,button,input,select,textarea,.add')) return;
   pg = {x:e.clientX, y:e.clientY};
 });
@@ -713,12 +770,13 @@ function pageSwipe(dir) {
   if (current === 'filmes') setFilmes(dir > 0 ? 'visto' : 'ver');
   else if (current === 'tarefas') setTarefas(dir > 0 ? 'feito' : 'pend');
   else if (current === 'compras') setCompras(dir > 0 ? 'comprados' : 'comprar');
+  else if (current === 'contas') setContas(dir > 0 ? 'pagas' : 'pend');
 }
 
 // abre já com a última lista conhecida e atualiza pela internet em seguida
 Object.keys(S).forEach(k => { try { S[k] = JSON.parse(localStorage.getItem('c_' + k) || '[]'); } catch {} });
 render();
-setTimeout(() => Object.keys(S).forEach(k => api(k, 'list').then(r => { S[k] = r; cacheSet(k); if (PAGES[current]?.s.includes(k) && !busy()) draw(); }).catch(() => {})), 300);
+setTimeout(async () => { for (const k of Object.keys(S)) { try { S[k] = await api(k, 'list'); cacheSet(k); if (PAGES[current]?.s.includes(k) && !busy()) draw(); } catch {} } }, 300); // um de cada vez
 </script>
 </body>
 </html>
