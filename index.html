@@ -618,7 +618,7 @@ function contaItem(o, hojeK) {
     sub:[`vence ${fmtDate(o.venc)}`, o.pago ? '✅ paga' : diasTexto(dd), moeda(o.c.valor), o.c.repete === 'mes' ? '🔁' : ''].filter(Boolean).join(' · ')});
 }
 const contasAbas = () => tabsHTML([['pend', 'Pendências'], ['cal', 'Calendário e resumo']], ui.contasPag, 'setContasPag');
-const drawContas = () => ui.contasPag === 'cal' ? drawContasCal() : drawContasPend();
+function drawContas() { if (ui.contasPag === 'cal') drawContasCal(); else drawContasPend(); }
 
 function drawContasPend() {
   const hoje = new Date(), hojeK = iso(hoje), y = hoje.getFullYear(), m = hoje.getMonth();
