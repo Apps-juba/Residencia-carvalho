@@ -120,6 +120,7 @@ html{touch-action:pan-y pinch-zoom}
 .fhub{display:grid;gap:12px}
 .fcard{display:flex;align-items:center;gap:16px;border-radius:18px;padding:20px;color:#fff;text-align:left;width:100%;box-shadow:0 6px 16px rgba(0,0,0,.18)}
 .fcard .em{font-size:2.6rem;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.25);display:grid;place-items:center;flex:none}
+.fcard .em img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid rgba(255,255,255,.85)}
 .fcard b{font-size:1.5rem;display:block}.fcard small{opacity:.92}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;display:none;max-width:90vw}
 </style>
@@ -470,7 +471,7 @@ function drawFilhosHub() {
   view.innerHTML = `<div class="fhub">${FILHOS.map(([n, em, cor]) => {
     const its = S.Filhos.filter(x => x.filho === n && x.feito !== 'sim');
     const prox = its.filter(x => x.data && x.data >= hojeK).sort((a, b) => a.data.localeCompare(b.data))[0];
-    return `<button class="fcard" style="background:linear-gradient(135deg,${cor},${cor}cc)" onclick="abrirFilho('${n}')"><span class="em">${em}</span>
+    return `<button class="fcard" style="background:linear-gradient(135deg,${cor},${cor}cc)" onclick="abrirFilho('${n}')"><span class="em"><img src="Img/${n.toLowerCase()}.png" alt="${n}" onerror="this.replaceWith(document.createTextNode('${em}'))"></span>
       <span><b>${n}</b><small>${its.length ? its.length + (its.length === 1 ? ' pendente' : ' pendentes') : 'Nada pendente'}${prox ? ' · próximo ' + fmtDate(prox.data) : ''}</small></span></button>`;
   }).join('')}
   ${sem.length ? `<button class="chip" onclick="abrirFilho('')">Itens antigos sem filho definido (${sem.length})</button>` : ''}</div>`;
