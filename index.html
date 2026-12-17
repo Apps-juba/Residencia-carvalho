@@ -148,8 +148,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const pad2 = n => String(n).padStart(2, '0');
 const iso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const PRIO = {alta:'Alta', media:'Média', baixa:'Baixa'}, PRIO_ORDER = {alta:0, media:1, baixa:2};
-const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[], Aquario:[], AquarioPlano:[], Contas:[]};
-const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos', tarefas:'pend', compras:'comprar', contasPag:'pend', filhoSel:null};
+const S = {Tarefas:[], Compras:[], Modelos:[], Agenda:[], Filmes:[], Filhos:[], Aquario:[], AquarioPlano:[], Contas:[], Viagens:[], ViagemItens:[]};
+const ui = {cqtd:1, ftipo:'', panel:false, filmes:'ver', ordem:'az', filhos:'Todos', tarefas:'pend', compras:'comprar', contasPag:'pend', filhoSel:null, viagemSel:null, viagemAba:'levar', viagemModo:'arrumar'};
 const cal = {y:new Date().getFullYear(), m:new Date().getMonth(), sel:iso(new Date())};
 let current = 'home';
 
@@ -185,7 +185,7 @@ function patch(sheet, id, data) {
 }
 function remove(sheet, id) {
   if (!confirm('Excluir este item?')) return;
-  run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); if (sheet === 'Aquario') S.AquarioPlano = await api('AquarioPlano', 'list'); draw(); });
+  run(async () => { await api(sheet, 'delete', {id}); S[sheet] = S[sheet].filter(x => x.id !== id); if (sheet === 'Aquario') S.AquarioPlano = await api('AquarioPlano', 'list'); if (sheet === 'Viagens') S.ViagemItens = S.ViagemItens.filter(i => i.viagem_id !== id); draw(); });
 }
 function itemHTML({cls = '', done, tap = '', lp = '', sw = '', title, sub, extra = '', sheet, id}) {
   return `<li class="item ${cls} ${done ? 'done' : ''}" ${tap ? `onclick="${tap}"` : ''} ${lp ? `data-lp="${lp}"` : ''} ${sw ? `data-sw="${sw}"` : ''}>
@@ -202,15 +202,15 @@ const TILES = [
   ['escala','escala','Escala de serviço','Abrir o app da escala','#1d4ed8','#dbe6ff'], ['agenda','agenda','Agenda','Calendário e compromissos','#16a34a','#d8f5e3'],
   ['filhos','filhos','Filhos','Tudo sobre as crianças','#d97706','#fdeccb'], ['compras','compras','A comprar','Itens que preciso comprar','#7c3aed','#ece3ff'],
   ['contas','contas','Contas','Vencimentos do mês','#4f46e5','#e0e0ff'], ['tarefas','tarefas','Tarefas','Afazeres da casa','#dc2626','#fde0e0'],
-  ['filmes','filmes','Filmes e séries','Para assistir','#0891b2','#d3f1f8'], ['aquario','aquario','Aquário','Cuidados e lembretes','#0e7490','#d2f3fa']];
+  ['filmes','filmes','Filmes e séries','Para assistir','#0891b2','#d3f1f8'], ['aquario','aquario','Aquário','Cuidados e lembretes','#0e7490','#d2f3fa'], ['viagens','viagens','Viagens','Listas para não esquecer nada','#ea580c','#ffedd5']];
 const COLOR = Object.fromEntries(TILES.map(t => [t[0], t[4]]));
 function paint(c) { document.documentElement.style.setProperty('--accent', c); }
 const PAGES = {
   tarefas:{t:'Tarefas', s:['Tarefas'], d:drawTarefas}, compras:{t:'Itens a comprar', s:['Compras'], d:drawCompras},
-  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}, aquario:{t:'Aquário', s:['Aquario', 'AquarioPlano'], d:drawAquario}, contas:{t:'Contas', s:['Contas'], d:drawContas}};
+  agenda:{t:'Agenda', s:['Agenda'], d:drawAgenda}, filmes:{t:'Filmes e séries', s:['Filmes'], d:drawFilmes}, filhos:{t:'Filhos', s:['Filhos'], d:drawFilhos}, aquario:{t:'Aquário', s:['Aquario', 'AquarioPlano'], d:drawAquario}, viagens:{t:'Viagens', s:['Viagens', 'ViagemItens'], d:drawViagens}, contas:{t:'Contas', s:['Contas'], d:drawContas}};
 const go = n => { location.hash = n === 'home' ? '' : n; };
 window.addEventListener('hashchange', render);
-backBtn.onclick = () => { if (current === 'filhos' && ui.filhoSel !== null) { ui.filhoSel = null; drawFilhos(); } else go('home'); };
+backBtn.onclick = () => { if (current === 'filhos' && ui.filhoSel !== null) { ui.filhoSel = null; drawFilhos(); } else if (current === 'viagens' && ui.viagemSel) { ui.viagemSel = null; drawViagens(); } else go('home'); };
 refreshBtn.onclick = () => load(false);
 view.addEventListener('input', () => { dirty = true; });
 view.addEventListener('change', () => { dirty = true; });
@@ -223,6 +223,7 @@ setInterval(autoRefresh, 60000);
 function render() {
   current = location.hash.slice(1) || 'home'; paint(COLOR[current] || '#4f46e5');
   if (current !== 'filhos') { ui.filhoSel = null; resetTema(); }
+  if (current !== 'viagens') ui.viagemSel = null;
   const isHome = current === 'home';
   backBtn.hidden = refreshBtn.hidden = titleEl.hidden = isHome;
   $('#logo').hidden = !isHome; $('#foot').hidden = !isHome;
@@ -614,7 +615,7 @@ function contaItem(o, hojeK) {
   const atras = !o.pago && o.venc < hojeK, dd = diasAte(o.venc);
   return itemHTML({sheet:'Contas', id:o.c.id, cls:atras ? 'alta' : (!o.pago && dd <= 3 ? 'media' : ''), done:o.pago,
     tap:`verConta('${o.c.id}',${o.y},${o.m})`, lp:`editConta('${o.c.id}')`, sw:`toggleConta('${o.c.id}',${o.y},${o.m})`, title:o.c.nome,
-    sub:[`vence ${fmtDate(o.venc)}`, o.pago ? '✅ paga' : diasTexto(dd), moeda(o.c.valor), o.c.repete === 'mes' ? '🔁' : ''].filter(Boolean).join(' · ')});
+    sub:[`vence ${fmtDate(o.venc)}`, o.pago ? '✅ paga' : diasTexto(dd), o.c.repete === 'mes' ? '🔁' : ''].filter(Boolean).join(' · ')});
 }
 const contasAbas = () => tabsHTML([['pend', 'Pendências'], ['cal', 'Calendário e resumo']], ui.contasPag, 'setContasPag');
 function drawContas() { if (ui.contasPag === 'cal') drawContasCal(); else drawContasPend(); }
@@ -631,11 +632,11 @@ function drawContasPend() {
   [vencidas, este, prox].forEach(l => l.sort(porData));
   const doMes = ocorrencias(y, m), pagasMes = doMes.filter(o => o.pago).length, aPagar = vencidas.length + este.length;
   const pct = doMes.length ? Math.round(pagasMes / doMes.length * 100) : 100;
-  const sec = (tit, l, cor) => l.length ? `<div class="sec" style="color:${cor}">${tit} <small>(${l.length} · ${moeda(somaOc(l)) || 'R$ 0,00'})</small></div><ul class="list">${l.map(o => contaItem(o, hojeK)).join('')}</ul>` : '';
+  const sec = (tit, l, cor) => l.length ? `<div class="sec" style="color:${cor}">${tit} <small>(${l.length})</small></div><ul class="list">${l.map(o => contaItem(o, hojeK)).join('')}</ul>` : '';
   view.innerHTML = `
   ${contasAbas()}
-  <div class="resumo"><small>A pagar até o fim do mês</small><b>${moeda(somaOc([...vencidas, ...este])) || 'R$ 0,00'}</b>
-    <span>${aPagar ? `${aPagar} ${aPagar === 1 ? 'conta pendente' : 'contas pendentes'}${vencidas.length ? ` · <b style="font-size:1rem">${vencidas.length} vencida${vencidas.length === 1 ? '' : 's'}</b>` : ''}` : '🎉 Tudo em dia!'}</span>
+  <div class="resumo"><small>A pagar até o fim do mês</small><b>${aPagar ? aPagar + (aPagar === 1 ? ' conta' : ' contas') : 'Tudo em dia 🎉'}</b>
+    <span>${vencidas.length ? `<b style="font-size:1rem">⚠️ ${vencidas.length} vencida${vencidas.length === 1 ? '' : 's'}</b>` : (aPagar ? 'Nenhuma conta vencida' : 'Nenhuma pendência')}</span>
     <div class="bar"><div style="width:${pct}%"></div></div><small>${pagasMes} de ${doMes.length} contas deste mês já pagas</small></div>
   <p class="hint">Deslize a conta para marcar como paga · toque para ver detalhes · segure para editar · deslize a tela para ver o calendário</p>
   ${sec('⚠️ Vencidas', vencidas, '#dc2626')}${sec('📅 Este mês', este, 'var(--accent)')}${sec('➡️ Próximo mês', prox, 'var(--muted)')}
@@ -665,8 +666,8 @@ function drawContasCal() {
     <span>${new Date(cont.y, cont.m, 1).toLocaleDateString('pt-BR', {month:'long', year:'numeric'})}</span>
     <button class="icon-btn" onclick="contNav(1)" aria-label="Próximo mês">›</button></div>
   <div class="grid">${cells}</div>
-  <div class="resumo"><small>Resumo do mês</small><b>${moeda(somaOc(doMes)) || 'R$ 0,00'}</b>
-    <span>Pendentes ${moeda(somaOc(pend)) || 'R$ 0,00'} · Pagas ${moeda(somaOc(pagas)) || 'R$ 0,00'}</span>
+  <div class="resumo"><small>Resumo do mês</small><b>${doMes.length} ${doMes.length === 1 ? 'conta' : 'contas'}</b>
+    <span>Pendentes ${pend.length} · Pagas ${pagas.length}</span>
     <div class="bar"><div style="width:${pct}%"></div></div><small>${pagas.length} de ${doMes.length} contas pagas</small></div>
   <p class="hint">Toque em um dia para filtrar · segure um dia para adicionar · deslize a conta para pagar ou desfazer · deslize a tela para voltar às pendências</p>
   ${cont.sel !== null ? `<p class="hint"><button class="link" onclick="cont.sel=null;drawContas()">Mostrando só o dia ${cont.sel} · ver o mês todo</button></p>` : ''}
@@ -688,7 +689,7 @@ function toggleConta(id, y, m) {
 function verConta(id, y, m) {
   const c = S.Contas.find(x => x.id === id); if (!c) return;
   const v = vencEm(c, y, m), mes = new Date(y, m, 1).toLocaleDateString('pt-BR', {month:'long'});
-  detalhes(c.nome, [['Situação (' + mes + ')', pagoEm(c, y, m) ? '✅ Paga' : 'Pendente'], ['Valor', moeda(c.valor)], ['Vencimento', v ? fmtDataAno(v) : fmtDataAno(c.data)],
+  detalhes(c.nome, [['Situação (' + mes + ')', pagoEm(c, y, m) ? '✅ Paga' : 'Pendente'], ['Vencimento', v ? fmtDataAno(v) : fmtDataAno(c.data)],
     ['Repetição', c.repete === 'mes' ? 'Todo mês' : 'Não repete'], ['Lembretes e alarmes', avResumo(avDe(c))],
     ['Próximo aviso', c.proxima ? fmtDataAno(c.proxima) + ' às ' + esc(c.hora || '09:00') : '']], `editConta('${id}')`);
 }
@@ -699,7 +700,6 @@ function formConta(c, dataPre) {
   const dia = v.data || dataPre || `${agora.getFullYear()}-${pad2(agora.getMonth() + 1)}-${pad2(Math.min(agora.getDate(), ultimo))}`;
   openModal(`<h2 style="text-transform:none">${c ? 'Editar conta' : 'Nova conta'}</h2>
     <input id="k-nome" value="${esc(v.nome || '')}" placeholder="Conta (ex.: Luz, Internet)" aria-label="Conta" maxlength="80">
-    <label class="f">Valor (opcional)<input id="k-valor" inputmode="decimal" value="${esc(v.valor || '')}" placeholder="0,00"></label>
     <div class="row"><label class="f">Vencimento<input id="k-data" type="date" value="${esc(dia)}"></label>
     <label class="f">Repetir${selHTML('k-rep', [['mes', 'Todo mês'], ['', 'Não repete']], c ? (v.repete || '') : 'mes')}</label></div>
     <label class="f">Avisar às<input id="k-hora" type="time" value="${esc(v.hora || '09:00')}"></label>
@@ -707,9 +707,146 @@ function formConta(c, dataPre) {
   drawAv();
   $('#k-save').onclick = () => {
     const nome = $('#k-nome').value.trim(), data = $('#k-data').value; if (!nome) return $('#k-nome').focus(); if (!data) return;
-    const campos = {nome, valor:$('#k-valor').value.trim().replace(',', '.'), data, repete:$('#k-rep').value, hora:$('#k-hora').value || '09:00', avisos:avStr(avTmp)};
+    const campos = {nome, data, repete:$('#k-rep').value, hora:$('#k-hora').value || '09:00', avisos:avStr(avTmp)};
     closeModal();
     if (c) patch('Contas', c.id, campos); else create('Contas', {...campos, pagas:''});
+  };
+}
+
+/* ---------- VIAGENS (listas para não esquecer nada) ---------- */
+const VG_COR = '#ea580c';
+const VG_ABAS = [['levar', '🧳 Mala'], ['ir', '🏠 Antes de ir'], ['voltar', '🏁 Antes de voltar']];
+const VG_SUG = {
+  levar: ['Documentos', 'Carteira', 'Celular', 'Carregador', 'Fones de ouvido', 'Remédios', 'Roupas', 'Calçados', 'Escova de dente', 'Óculos', 'Toalha', 'Protetor solar'],
+  ir: ['Trancar a casa', 'Desligar o gás', 'Fechar as janelas', 'Tirar o lixo', 'Confirmar a reserva', 'Avisar os vizinhos', 'Regar as plantas'],
+  voltar: ['Fazer o check-out', 'Conferir o quarto', 'Conferir os carregadores nas tomadas', 'Devolver as chaves', 'Conferir a bagagem']
+};
+const vgDt = (d, h) => d ? new Date(`${d}T${h || '00:00'}`) : null;
+const vgFeito = (i, modo) => (i.tipo === 'levar' && modo === 'volta') ? i.voltou === 'sim' : i.feito === 'sim';
+const vgCampo = (i, modo) => (i.tipo === 'levar' && modo === 'volta') ? 'voltou' : 'feito';
+const setVgAba = v => { ui.viagemAba = v; drawViagens(); };
+const setVgModo = v => { ui.viagemModo = v; drawViagens(); };
+const abrirViagem = id => { ui.viagemSel = id; ui.viagemAba = 'levar'; ui.viagemModo = 'arrumar'; drawViagens(); };
+const quandoViagem = (d, h) => d ? fmtDate(d) + (h ? ' às ' + esc(h) : '') : '';
+function drawViagens() {
+  const v = ui.viagemSel ? S.Viagens.find(x => x.id === ui.viagemSel) : null;
+  if (ui.viagemSel && !v) ui.viagemSel = null;
+  if (v) return drawViagem(v);
+  titleEl.textContent = 'Viagens';
+  const agora = new Date();
+  const vs = [...S.Viagens].sort((a, b) => (a.data_ida + a.hora_ida).localeCompare(b.data_ida + b.hora_ida));
+  const fim = x => vgDt(x.data_volta, x.hora_volta || '23:59') || vgDt(x.data_ida, x.hora_ida || '23:59');
+  const prox = vs.filter(x => !fim(x) || fim(x) >= agora), pass = vs.filter(x => fim(x) && fim(x) < agora);
+  const card = x => {
+    const mala = S.ViagemItens.filter(i => i.viagem_id === x.id && i.tipo === 'levar'), guard = mala.filter(i => i.feito === 'sim').length;
+    const ida = vgDt(x.data_ida, x.hora_ida), volta = fim(x);
+    const status = ida && ida > agora ? diasTexto(diasAte(x.data_ida)) : volta && volta >= agora ? 'em andamento' : 'já voltou';
+    const pct = mala.length ? Math.round(guard / mala.length * 100) : 0;
+    return `<div class="plano" style="border-left-color:${VG_COR}" onclick="abrirViagem('${x.id}')" data-lp="editViagem('${x.id}')">
+      <div class="pl-top"><span class="pl-ico">🧳</span><div class="pl-txt"><b>${esc(x.nome)}</b>
+        <small>🛫 ${quandoViagem(x.data_ida, x.hora_ida) || '—'} · ${status}</small><small>🏁 ${quandoViagem(x.data_volta, x.hora_volta) || '—'}</small></div></div>
+      <div class="bar"><div style="width:${pct}%;background:${VG_COR}"></div></div>
+      <div class="pl-acts"><small>${mala.length ? `Mala: ${guard} de ${mala.length} itens guardados` : 'Mala ainda vazia'}</small>
+        <button class="del" onclick="event.stopPropagation();remove('Viagens','${x.id}')" aria-label="Excluir">🗑</button></div></div>`;
+  };
+  view.innerHTML = `${prox.map(card).join('') || '<p class="empty">Nenhuma viagem. Toque em + para criar.</p>'}
+    ${pass.length ? `<div class="sec">Viagens passadas</div>${pass.map(card).join('')}` : ''}
+    <p class="hint">Toque para abrir a lista · segure para editar a viagem</p><div style="height:80px"></div>
+    <button class="fab" onclick="formViagem(null)" aria-label="Nova viagem">+</button>`;
+}
+function drawViagem(v) {
+  titleEl.textContent = v.nome;
+  const modo = ui.viagemModo, aba = ui.viagemAba, agora = new Date();
+  const its = S.ViagemItens.filter(i => i.viagem_id === v.id);
+  const lista = its.filter(i => i.tipo === aba).sort((a, b) => vgFeito(a, modo) - vgFeito(b, modo) || (a.criado_em || '').localeCompare(b.criado_em || '') || a.nome.localeCompare(b.nome));
+  const cont = t => { const l = its.filter(i => i.tipo === t); return `${l.filter(i => i.feito === 'sim').length}/${l.length}`; };
+  const mala = its.filter(i => i.tipo === 'levar'), guard = mala.filter(i => i.feito === 'sim').length, trouxe = mala.filter(i => i.voltou === 'sim').length;
+  const ida = vgDt(v.data_ida, v.hora_ida);
+  const status = ida && ida > agora ? 'Ida ' + diasTexto(diasAte(v.data_ida)) : 'Viagem em andamento';
+  const pct = mala.length ? Math.round((modo === 'volta' ? trouxe : guard) / mala.length * 100) : 0;
+  const sug = (VG_SUG[aba] || []).filter(x => !its.some(i => i.tipo === aba && normNome(i.nome) === normNome(x)));
+  const rotulo = aba === 'levar' ? (modo === 'volta' ? 'trouxe de volta' : 'na mala') : 'feito';
+  view.innerHTML = `
+  <div class="resumo" style="background:linear-gradient(135deg,#ea580c,#f97316);box-shadow:0 6px 16px rgba(234,88,12,.3)">
+    <small>🛫 Ida: ${quandoViagem(v.data_ida, v.hora_ida) || '—'} · 🏁 Volta: ${quandoViagem(v.data_volta, v.hora_volta) || '—'}</small><b>${status}</b>
+    <div class="bar"><div style="width:${pct}%"></div></div>
+    <small>🧳 ${guard} de ${mala.length} itens na mala${trouxe ? ` · ${trouxe} já conferidos na volta` : ''}</small></div>
+  ${tabsHTML(VG_ABAS.map(([k, l]) => [k, `${l} (${cont(k)})`]), aba, 'setVgAba')}
+  ${aba === 'levar' ? tabsHTML([['arrumar', 'Arrumando a mala'], ['volta', 'Conferindo na volta']], modo, 'setVgModo') : ''}
+  <div class="add"><div class="row"><input id="v-novo" placeholder="Adicionar item (separe vários por vírgula)" aria-label="Novo item" maxlength="200">
+    <button class="primary" id="v-add" style="padding:10px 18px" aria-label="Adicionar">+</button></div></div>
+  ${sug.length ? `<div class="tabs">${sug.map(x => `<button class="chip" onclick="vgSug('${x.replace(/'/g, "\\'")}')">+ ${esc(x)}</button>`).join('')}</div>` : ''}
+  <p class="hint">Toque ou deslize o item para marcar (${rotulo}) · segure para editar · deslize a tela para trocar de lista</p>
+  <ul class="list" style="padding-bottom:40px">${lista.map(i => itemHTML({sheet:'ViagemItens', id:i.id, done:vgFeito(i, modo), tap:`vgToggle('${i.id}')`, lp:`vgEditItem('${i.id}')`, sw:`vgToggle('${i.id}')`, title:i.nome})).join('')
+    || '<li class="empty">Nada aqui ainda. Adicione itens acima ou use as sugestões.</li>'}</ul>`;
+  $('#v-add').onclick = () => vgAdd($('#v-novo').value); enter('#v-novo', () => vgAdd($('#v-novo').value));
+}
+function vgAdd(texto) {
+  const v = S.Viagens.find(x => x.id === ui.viagemSel), tipo = ui.viagemAba; if (!v) return;
+  const nomes = String(texto || '').split(/[,\n]/).map(x => x.trim()).filter(Boolean);
+  const novos = nomes.filter((n, k) => nomes.findIndex(y => normNome(y) === normNome(n)) === k && !S.ViagemItens.some(i => i.viagem_id === v.id && i.tipo === tipo && normNome(i.nome) === normNome(n)));
+  if (!novos.length) return nomes.length ? toast('Esses itens já estão na lista') : null;
+  novos.forEach(nome => create('ViagemItens', {viagem_id:v.id, tipo, nome, feito:'nao', voltou:'nao'}));
+}
+const vgSug = nome => vgAdd(nome);
+function vgToggle(id) {
+  const i = S.ViagemItens.find(x => x.id === id); if (!i) return;
+  patch('ViagemItens', id, {[vgCampo(i, ui.viagemModo)]: vgFeito(i, ui.viagemModo) ? 'nao' : 'sim'});
+}
+function vgEditItem(id) {
+  const i = S.ViagemItens.find(x => x.id === id); if (!i) return;
+  openModal(`<h2 style="text-transform:none">Editar item</h2>
+    <input id="vi-nome" value="${esc(i.nome)}" maxlength="100" aria-label="Item">
+    <label class="f">Lista${selHTML('vi-tipo', [['levar', '🧳 Mala (levar)'], ['ir', '🏠 Antes de ir'], ['voltar', '🏁 Antes de voltar']], i.tipo)}</label>
+    ${botoes('Salvar alterações', 'vi-save')}`);
+  $('#vi-save').onclick = () => { const nome = $('#vi-nome').value.trim(); if (!nome) return $('#vi-nome').focus(); closeModal(); patch('ViagemItens', id, {nome, tipo:$('#vi-tipo').value}); };
+}
+
+// dois editores de lembretes na mesma janela (antes da ida / no fim da viagem)
+const avs = {ida:[], volta:[]};
+const AVN_T = {ida:'Lembretes e alarmes antes da ida', volta:'Lembretes e alarmes no fim da viagem'};
+const avBoxN = k => `<div id="avn-${k}" class="avbox"></div>`;
+function drawAvN(k) {
+  const b = $('#avn-' + k); if (!b) return;
+  b.innerHTML = `<b>${AVN_T[k]}</b>
+    ${avs[k].map((a, i) => `<div class="avitem"><span>${a.t === 'a' ? '⏰ Alarme' : '🔔 Notificação'} · ${avLabel(a.m)}</span><button class="del" onclick="delAvN('${k}',${i})" aria-label="Remover">✕</button></div>`).join('')}
+    <div class="row"><label class="f">Tipo<select id="avn-${k}-tipo"><option value="n">🔔 Notificação</option><option value="a">⏰ Alarme (Android)</option></select></label>
+    <label class="f">Quando<select id="avn-${k}-quando">${PRESETS.map(([l, m]) => `<option value="${m}">${l}</option>`).join('')}<option value="x">Personalizado…</option></select></label></div>
+    <div class="row" id="avn-${k}-custom" hidden><label class="f">Quantidade<input id="avn-${k}-num" type="number" min="1" value="2" inputmode="numeric"></label>
+    <label class="f">Unidade<select id="avn-${k}-un"><option value="1">minutos</option><option value="60" selected>horas</option><option value="1440">dias</option></select></label></div>
+    <button class="chip" onclick="addAvN('${k}')">＋ Adicionar</button>`;
+  $(`#avn-${k}-quando`).onchange = () => { $(`#avn-${k}-custom`).hidden = $(`#avn-${k}-quando`).value !== 'x'; };
+}
+function addAvN(k) {
+  const t = $(`#avn-${k}-tipo`).value; let m;
+  if ($(`#avn-${k}-quando`).value === 'x') m = Math.max(0, parseInt($(`#avn-${k}-num`).value) || 0) * parseInt($(`#avn-${k}-un`).value);
+  else m = parseInt($(`#avn-${k}-quando`).value);
+  if (t === 'n') m = Math.min(m, 40320);
+  if (!avs[k].some(a => a.t === t && a.m === m)) avs[k].push({t, m});
+  avs[k].sort((a, b) => b.m - a.m || a.t.localeCompare(b.t));
+  drawAvN(k);
+}
+function delAvN(k, i) { avs[k].splice(i, 1); drawAvN(k); }
+
+const editViagem = id => formViagem(S.Viagens.find(x => x.id === id));
+function formViagem(v) {
+  const x = v || {};
+  avs.ida = v ? parseAv(v.avisos_ida) : [{t:'n', m:1440}];   // padrão: notificação 1 dia antes
+  avs.volta = v ? parseAv(v.avisos_volta) : [{t:'n', m:60}]; // padrão: notificação 1 hora antes do fim
+  openModal(`<h2 style="text-transform:none">${v ? 'Editar viagem' : 'Nova viagem'}</h2>
+    <input id="vg-nome" value="${esc(x.nome || '')}" placeholder="Viagem (ex.: Praia, Casa da vovó)" aria-label="Viagem" maxlength="80">
+    <div class="row"><label class="f">🛫 Ida<input id="vg-di" type="date" value="${esc(x.data_ida || '')}"></label><label class="f">Hora<input id="vg-hi" type="time" value="${esc(x.hora_ida || '')}"></label></div>
+    <div class="row"><label class="f">🏁 Volta<input id="vg-dv" type="date" value="${esc(x.data_volta || '')}"></label><label class="f">Hora<input id="vg-hv" type="time" value="${esc(x.hora_volta || '')}"></label></div>
+    ${avBoxN('ida')}${avBoxN('volta')}
+    <small style="color:var(--muted)">Os lembretes só valem com data e hora definidas. O de fim de viagem avisa para você conferir se trouxe tudo.</small>
+    ${botoes(v ? 'Salvar alterações' : 'Criar viagem', 'vg-save')}`);
+  drawAvN('ida'); drawAvN('volta');
+  $('#vg-save').onclick = () => {
+    const nome = $('#vg-nome').value.trim(); if (!nome) return $('#vg-nome').focus();
+    const di = $('#vg-di').value, hi = $('#vg-hi').value, dv = $('#vg-dv').value, hv = $('#vg-hv').value;
+    const campos = {nome, data_ida:di, hora_ida:hi, data_volta:dv, hora_volta:hv, avisos_ida:di && hi ? avStr(avs.ida) : '', avisos_volta:dv && hv ? avStr(avs.volta) : ''};
+    closeModal();
+    if (v) patch('Viagens', v.id, campos); else create('Viagens', campos, r => abrirViagem(r.id));
   };
 }
 
@@ -889,7 +1026,7 @@ view.addEventListener('click', e => { if (lpFired) { e.stopPropagation(); e.prev
 let pg = null;
 document.addEventListener('pointerdown', e => {
   pg = null;
-  if (!['filmes', 'tarefas', 'compras', 'contas'].includes(current) || modalEl.firstChild) return;
+  if (!['filmes', 'tarefas', 'compras', 'contas', 'viagens'].includes(current) || modalEl.firstChild) return;
   if (e.target.closest('[data-sw],a,button,input,select,textarea,.add')) return;
   pg = {x:e.clientX, y:e.clientY};
 });
@@ -904,6 +1041,7 @@ function pageSwipe(dir) {
   else if (current === 'tarefas') setTarefas(dir > 0 ? 'feito' : 'pend');
   else if (current === 'compras') setCompras(dir > 0 ? 'comprados' : 'comprar');
   else if (current === 'contas') setContasPag(dir > 0 ? 'cal' : 'pend');
+  else if (current === 'viagens' && ui.viagemSel) { const o = ['levar', 'ir', 'voltar'], i = Math.max(0, Math.min(2, o.indexOf(ui.viagemAba) + dir)); setVgAba(o[i]); }
 }
 
 // abre já com a última lista conhecida e atualiza pela internet em seguida
